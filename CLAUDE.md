@@ -158,10 +158,12 @@ Pauta automática da call de sexta, integrações (Meta Ads por BM em modo leitu
 - O `next build` passou a falhar de vez em quando com `SecurityFatalError` em versão com falha conhecida: `npm audit --omit=dev` e subir a versão. Em 30/10/2026: 16.4.0 → 16.4.3 (falhas críticas).
 
 ## Estado do projeto
-- Repositório `aprodutorapower-spec/central-power`, projeto Vercel `central-power`, Supabase `pruntjhpcucfiudcdtpb`.
+- Repositório `aprodutorapower-spec/central-power`, projeto Vercel `central-power`, Supabase `dzaeccfznajlfdbyiful` (desde 03/11/2026).
+- Banco apagado (03/11/2026): o projeto antigo (`pruntjhpcucfiudcdtpb`, organização "Power Produtora") foi apagado em 02/11, quando criaram o PowerChat e esbarraram no limite de 2 projetos gratuitos por dono. Tudo que estava nele se perdeu (logins, experts, lançamentos, métricas, chaves da Berry). O Ricardo não quis abrir chamado: criou outra conta no Supabase (organização "Ricardo Hass", `ixbgkijxwdstszzjqjiz`) e eu recriei tudo pelas migrations. O token dessa conta fica em `~/.config/supabase-power/token-nova` (o `token` antigo é da organização Power Produtora e não serve mais para a Central). A senha do banco está em `~/.config/supabase-power/db_senha`. O projeto padrão que a conta criou sozinha ("ricardo.hasszabel@gmail.com's Project") não é nosso: não mexer. Plano gratuito sem backup: o que for apagado não volta.
+- A consulta SQL da API de gestão (`/database/query`) segue funcionando com o token novo.
 - A Central Power antiga (página única) ficou guardada em `public/legado.html`. As tabelas dela (`clients`, `tasks`, `sprints`, `daily_updates`, `client_kpis`) são legado: não mexer.
 - Tabelas novas têm nome em português (`perfis`, `experts`, `lancamentos`, `checkpoint_modelos`, `checkpoints`, `fotos_metricas`). `perfis.id` é próprio; o vínculo com o login é `perfis.user_id`.
-- Banco: o Ricardo autorizou (06/10/2026) aplicar as migrations deste projeto direto, pela API de gestão do Supabase (`POST /v1/projects/pruntjhpcucfiudcdtpb/database/query`, token em `~/.config/supabase-power/token`). Aplicar cada arquivo de `supabase/migrations` dentro de `begin; ... commit;`.
+- Banco: o Ricardo autorizou (06/10/2026) aplicar as migrations deste projeto direto, pela API de gestão do Supabase (`POST /v1/projects/pruntjhpcucfiudcdtpb/database/query`, token em `~/.config/supabase-power/token-nova`). Aplicar cada arquivo de `supabase/migrations` dentro de `begin; ... commit;`.
 - Login: cadastro público desligado no Supabase; usuários só nascem pela tela Estrategistas. Link de acesso vale 24h.
 - A Vercel NÃO está ligada ao GitHub (a conta GitHub da Vercel é outra). Publicar ao fim de cada etapa com `npx vercel deploy --prod --yes` (Node em `~/.nvm/versions/node/v24.16.0/bin`), depois do commit + push.
 - Next 16: o antigo `middleware.ts` chama-se `proxy.ts`. Ver AGENTS.md.
