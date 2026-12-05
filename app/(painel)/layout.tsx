@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { NOME_DO_PAPEL, type Papel } from "@/lib/papeis";
 import { obterSessao } from "@/lib/sessao";
 import { supabaseConfigurado } from "@/lib/supabase/server";
 import { AvisoConfiguracao } from "../aviso-configuracao";
@@ -14,17 +15,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
   if (!logado) redirect("/login");
 
   const admin = perfil?.papel === "admin";
-  const menu = admin
-    ? [
-        { href: "/", rotulo: "Visão geral", icone: "inicio" as const },
-        { href: "/experts", rotulo: "Experts", icone: "experts" as const },
-        { href: "/estrategistas", rotulo: "Estrategistas", icone: "pessoas" as const },
-        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const },
-      ]
-    : [
-        { href: "/", rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const },
-        { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const },
-      ];
+  const menu = menuDoPapel(perfil?.papel);
 
   return (
     <>
@@ -35,13 +26,13 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-power.png" alt="Power" className="h-6 w-auto" />
             <span className="hidden text-sm text-apagado md:inline">
-              Controle de Lançamentos
+              {admin || perfil?.papel === "estrategista" ? "Controle de Lançamentos" : "Parcerias"}
             </span>
           </Link>
           <div className="flex min-w-0 flex-1 items-center justify-end gap-4 text-sm">
             <Link href="/conta" className="min-w-0 truncate text-apagado hover:text-texto">
               {perfil?.nome ?? "Minha conta"}
-              {admin ? " · Admin" : ""}
+              {perfil && perfil.papel !== "estrategista" ? ` · ${NOME_DO_PAPEL[perfil.papel]}` : ""}
             </Link>
             <form action={sair}>
               <BotaoEnviar className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
@@ -49,9 +40,8 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
               </BotaoEnviar>
             </form>
           </div>
-          {perfil ? (
-            <Menu itens={menu} />
-          ) : null}
+          {/* Com uma tela só (SDR, gerente), menu não ajuda: some. */}
+          {perfil && menu.length > 1 ? <Menu itens={menu} /> : null}
         </div>
       </header>
       {/* No celular o fim da página sobra acima da barra de baixo. */}
@@ -71,7 +61,33 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
           </div>
         )}
       </main>
-      {perfil ? <MenuInferior itens={menu} /> : null}
+      {perfil && menu.length > 1 ? <MenuInferior itens={menu} /> : null}
     </>
   );
+}
+
+// Cada papel vê só a própria parte. Admin vê lançamentos e vendas.
+function menuDoPapel(papel: Papel | undefined) {
+  switch (papel) {
+    case "admin":
+      return [
+        { href: "/", rotulo: "Visão geral", curto: "Início", icone: "inicio" as const },
+        { href: "/experts", rotulo: "Experts", icone: "experts" as const },
+        { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const },
+        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const },
+        { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const },
+        { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const },
+      ];
+    case "estrategista":
+      return [
+        { href: "/", rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const },
+        { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const },
+      ];
+    case "sdr":
+      return [{ href: "/prospeccao", rotulo: "Minha prospecção", curto: "Prospecção", icone: "toques" as const }];
+    case "gerente":
+      return [{ href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const }];
+    default:
+      return [{ href: "/", rotulo: "Início", icone: "inicio" as const }];
+  }
 }

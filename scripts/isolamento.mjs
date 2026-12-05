@@ -49,6 +49,12 @@ async function criarPessoa(apelido, papel) {
 
 async function limpar() {
   await servico.from("experts").delete().like("nome", `${MARCA}%`);
+  const { data: daMarca } = await servico.from("perfis").select("id").like("nome", `${MARCA}%`);
+  const ids = (daMarca ?? []).map((p) => p.id);
+  if (ids.length) {
+    await servico.from("toques").delete().in("sdr_id", ids);
+    await servico.from("checklist_marcas").delete().in("sdr_id", ids);
+  }
   const { data: perfis } = await servico
     .from("perfis")
     .select("id, user_id")
@@ -430,9 +436,168 @@ async function testar() {
   confere("admin lê os perfis de todos", perfisDoAdmin?.length === 3);
 }
 
+// Parcerias, etapa A: toques e checklist das SDRs, leitura do gerente.
+async function testarEquipeDeVendas() {
+  const sdr1 = await criarPessoa("SDR1", "sdr");
+  const sdr2 = await criarPessoa("SDR2", "sdr");
+  const gerente = await criarPessoa("GERENTE", "gerente");
+  const estrategista = await criarPessoa("EST", "estrategista");
+  const anonimo = createClient(URL, ANON, semSessao);
+
+  const { error: toqueProprio } = await sdr1.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr1.perfilId, tipo: "fria" });
+  confere("SDR registra o próprio toque", !toqueProprio);
+
+  const { error: toqueAlheio } = await sdr1.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr2.perfilId, tipo: "fria" });
+  confere("SDR não registra toque em nome de outra", Boolean(toqueAlheio));
+
+  const { error: agendamentoFalso } = await sdr1.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr1.perfilId, tipo: "agendamento" });
+  confere("SDR não cria agendamento pelo botão de toque", Boolean(agendamentoFalso));
+
+  const { error: retroativo } = await sdr1.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr1.perfilId, tipo: "follow", criado_em: "2026-01-01T12:00:00Z" });
+  confere("SDR não registra toque com data passada", Boolean(retroativo));
+
+  const { error: toqueDoEstrategista } = await estrategista.cliente
+    .from("toques")
+    .insert({ sdr_id: estrategista.perfilId, tipo: "fria" });
+  confere("estrategista não registra toque", Boolean(toqueDoEstrategista));
+
+  const { error: toqueDoGerente } = await gerente.cliente
+    .from("toques")
+    .insert({ sdr_id: gerente.perfilId, tipo: "fria" });
+  confere("gerente não registra toque", Boolean(toqueDoGerente));
+
+  // Em gravações separadas: em lote, a linha sem data iria com a data vazia.
+  await servico.from("toques").insert({ sdr_id: sdr2.perfilId, tipo: "quente" });
+  await servico
+    .from("toques")
+    .insert({ sdr_id: sdr1.perfilId, tipo: "follow", criado_em: "2026-01-01T12:00:00Z" });
+
+  const { data: deSdr1 } = await sdr1.cliente.from("toques").select("sdr_id");
+  confere(
+    "SDR lê só os próprios toques",
+    deSdr1?.length === 2 && deSdr1.every((t) => t.sdr_id === sdr1.perfilId),
+  );
+
+  const { data: apagouAlheio } = await sdr1.cliente
+    .from("toques")
+    .delete()
+    .eq("sdr_id", sdr2.perfilId)
+    .select("id");
+  confere("SDR não desfaz toque de outra", !apagouAlheio?.length);
+
+  const { data: apagouAntigo } = await sdr1.cliente
+    .from("toques")
+    .delete()
+    .eq("dia", "2026-01-01")
+    .select("id");
+  confere("SDR não desfaz toque de outro dia", !apagouAntigo?.length);
+
+  const { data: doGerente } = await gerente.cliente
+    .from("toques")
+    .select("sdr_id")
+    .in("sdr_id", [sdr1.perfilId, sdr2.perfilId]);
+  confere("gerente lê os toques de todas as SDRs", doGerente?.length === 3);
+
+  const { data: resumo } = await gerente.cliente.rpc("resumo_toques", { p_desde: "2026-01-01" });
+  confere(
+    "gerente lê o histórico somado",
+    (resumo ?? []).filter((r) => [sdr1.perfilId, sdr2.perfilId].includes(r.sdr_id)).length === 3,
+  );
+  const { data: resumoSdr } = await sdr2.cliente.rpc("resumo_toques", { p_desde: "2026-01-01" });
+  confere(
+    "o histórico somado da SDR só tem os toques dela",
+    (resumoSdr ?? []).every((r) => r.sdr_id === sdr2.perfilId) && resumoSdr?.length === 1,
+  );
+
+  for (const [quem, cliente] of [["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+    const { data } = await cliente.from("toques").select("id");
+    confere(`${quem} não lê toques`, !data?.length);
+  }
+
+  const { data: desfez } = await sdr1.cliente
+    .from("toques")
+    .delete()
+    .eq("tipo", "fria")
+    .eq("sdr_id", sdr1.perfilId)
+    .select("id");
+  confere("SDR desfaz o próprio toque de hoje", desfez?.length === 1);
+
+  // Checklist
+  const hojeSP = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const { error: marcou } = await sdr1.cliente
+    .from("checklist_marcas")
+    .insert({ sdr_id: sdr1.perfilId, dia: hojeSP, item: "abertura-1" });
+  confere("SDR marca o próprio checklist de hoje", !marcou);
+
+  const { error: marcouOntem } = await sdr1.cliente
+    .from("checklist_marcas")
+    .insert({ sdr_id: sdr1.perfilId, dia: "2026-01-01", item: "abertura-1" });
+  confere("SDR não mexe no checklist de outro dia", Boolean(marcouOntem));
+
+  const { error: marcouAlheio } = await sdr1.cliente
+    .from("checklist_marcas")
+    .insert({ sdr_id: sdr2.perfilId, dia: hojeSP, item: "abertura-1" });
+  confere("SDR não marca o checklist de outra", Boolean(marcouAlheio));
+
+  const { data: checklistSdr2 } = await sdr2.cliente.from("checklist_marcas").select("item");
+  confere("SDR não lê o checklist de outra", !checklistSdr2?.length);
+
+  const { data: checklistGerente } = await gerente.cliente
+    .from("checklist_marcas")
+    .select("item")
+    .eq("sdr_id", sdr1.perfilId);
+  confere("gerente lê o checklist das SDRs", checklistGerente?.length === 1);
+
+  // Perfis e experts
+  const { data: perfisSdr } = await sdr1.cliente.from("perfis").select("id");
+  confere("SDR lê só o próprio perfil", perfisSdr?.length === 1 && perfisSdr[0].id === sdr1.perfilId);
+
+  const { data: perfisGerente } = await gerente.cliente
+    .from("perfis")
+    .select("id, papel")
+    .like("nome", `${MARCA}%`);
+  confere(
+    "gerente lê a equipe de vendas, não os estrategistas",
+    perfisGerente?.length === 3 && perfisGerente.every((p) => p.papel !== "estrategista"),
+  );
+
+  const { error: expertDaSdr } = await sdr1.cliente
+    .from("experts")
+    .insert({ nome: `${MARCA} expert da SDR`, estrategista_id: sdr1.perfilId });
+  confere("SDR não cadastra expert", Boolean(expertDaSdr));
+
+  const { data: virouGerente } = await sdr1.cliente
+    .from("perfis")
+    .update({ papel: "gerente" })
+    .eq("id", sdr1.perfilId)
+    .select("id");
+  confere("SDR não muda o próprio papel", !virouGerente?.length);
+
+  // Acesso desativado corta na hora.
+  await servico.from("perfis").update({ ativo: false }).eq("id", sdr2.perfilId);
+  const { error: toqueDesativada } = await sdr2.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr2.perfilId, tipo: "fria" });
+  const { data: leituraDesativada } = await sdr2.cliente.from("toques").select("id");
+  confere(
+    "SDR desativada não grava nem lê",
+    Boolean(toqueDesativada) && !leituraDesativada?.length,
+  );
+}
+
 try {
   await limpar();
   await testar();
+  await limpar();
+  await testarEquipeDeVendas();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

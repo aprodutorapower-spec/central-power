@@ -50,5 +50,7 @@ export async function trocarSenha(formData: FormData) {
 
   if (error) redirect("/conta?aviso=erro");
   // O estrategista sai da senha direto para os experts, onde começa a preencher.
-  redirect(perfil?.papel === "admin" ? "/conta?aviso=ok" : "/experts?aviso=senha");
+  // A equipe de vendas vai para a própria tela inicial.
+  if (perfil?.papel === "estrategista") redirect("/experts?aviso=senha");
+  redirect(perfil?.papel === "admin" ? "/conta?aviso=ok" : "/");
 }

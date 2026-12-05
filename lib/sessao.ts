@@ -1,10 +1,11 @@
 import { cache } from "react";
+import type { Papel } from "./papeis";
 import { criarClienteServidor } from "./supabase/server";
 
 export type Perfil = {
   id: string;
   nome: string;
-  papel: "admin" | "estrategista";
+  papel: Papel;
   ativo: boolean;
 };
 

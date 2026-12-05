@@ -25,6 +25,9 @@ const ICONES = {
   pessoas:
     "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7M18 14.5a7 7 0 0 1 4 6.5",
   modelos: "M9 6h12M9 12h12M9 18h12M3 6l1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2",
+  toques: "M4 5h16v11H9l-5 4V5ZM8 9h8M8 12h5",
+  rotina: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  equipe: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20a6 6 0 0 1 12 0M12 20a6 6 0 0 1 10 0",
 };
 
 // Marca o item mais específico que bate com a página atual.
