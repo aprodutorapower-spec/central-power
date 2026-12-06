@@ -247,7 +247,7 @@ O que é contado: as vendas **pagas** do produto do ingresso desde o início das
 3. Integrações: Meta Ads trazendo a verba investida (com token de leitura da BM), Asana.
 4. Lançamentos perpétuos.
 5. Teste de aceite com os estrategistas.
-6. Domínio próprio.
+6. Domínio próprio. Agora também destrava a Google Agenda (Ricardo, 06/12/2026: "segue no modo teste por enquanto, anota o domínio"): com o domínio apontado para a Vercel, autorizar no Branding do Google Cloud (projeto `central-power-516916`), preencher página inicial, `/privacidade` e `/termos`, clicar em Publicar app e trocar o endereço de retorno do cliente OAuth e da rotina `chamar_rotina_google`. Até lá, só conecta quem está em Usuários de teste e a conexão cai a cada 7 dias.
 7. Melhorias de tela que ficaram para depois (lista completa em `docs/auditoria-ux.md`): separar experts desativados e lançamentos encerrados das listas, confirmação ao encerrar lançamento ou desconectar a Berry, busca, textos de apoio maiores nas telas antigas, datas sem o ano quando for o ano atual.
 
 ## Para quem for mexer no código
