@@ -8,10 +8,15 @@ export type Pessoa = { id: string; nome: string; papel: string };
 // Nomes da equipe de vendas. O admin lê os perfis (inclusive desativados, para
 // o histórico ter nome); SDR e closer só recebem nome e papel de quem está ativo.
 export async function equipeDeVendas(supabase: Supabase, admin: boolean) {
+  // Admin que atende calls entra como closer (no banco, equipe_vendas() já faz isso).
   const { data } = admin
-    ? await supabase.from("perfis").select("id, nome, papel").in("papel", ["sdr", "closer", "admin"]).order("nome")
+    ? await supabase.from("perfis").select("id, nome, papel, atende_calls").in("papel", ["sdr", "closer", "admin"]).order("nome")
     : await supabase.rpc("equipe_vendas");
-  const pessoas = (data ?? []) as Pessoa[];
+  const pessoas = ((data ?? []) as (Pessoa & { atende_calls?: boolean })[]).map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    papel: p.papel === "admin" && p.atende_calls ? "closer" : p.papel,
+  }));
   const nomes = Object.fromEntries(pessoas.map((p) => [p.id, p.nome]));
   return { pessoas, nomes };
 }

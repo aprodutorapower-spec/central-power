@@ -1,0 +1,213 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { Horario } from "@/lib/agenda-closers";
+import { diaDe, hoje, somarDias } from "@/lib/datas";
+import { obterSessao } from "@/lib/sessao";
+import { formatarQuando } from "@/lib/vendas";
+import { diasAtras, equipeDeVendas } from "../dados-vendas";
+import { ApagarAusencia, NovaAusencia, Remanejar } from "./pecas";
+
+const DIAS = 7;
+const SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const horaDe = (instante: string) => formatarQuando(instante).split(", ")[1];
+
+// Agendas (admin): a semana de todas as closers, ausências e remanejar.
+export default async function AgendasPage({ searchParams }: PageProps<"/agendas">) {
+  const { supabase, perfil } = await obterSessao();
+  if (perfil?.papel !== "admin") redirect("/");
+  const params = await searchParams;
+  const dia = hoje();
+  const inicio =
+    typeof params.inicio === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.inicio) ? params.inicio : dia;
+  const fim = somarDias(inicio, DIAS - 1);
+
+  const [{ pessoas, nomes }, { data: horarios }, { data: calls }, { data: ausencias }] = await Promise.all([
+    equipeDeVendas(supabase, true),
+    supabase.rpc("horarios", { p_de: inicio, p_ate: fim }),
+    supabase
+      .from("leads")
+      .select("id, nome, closer_id, inicio")
+      .eq("status", "agendado")
+      .gte("inicio", `${inicio}T00:00:00-03:00`)
+      .lte("inicio", `${fim}T23:59:59-03:00`)
+      .order("inicio"),
+    supabase.from("ausencias").select("id, closer_id, de, ate, motivo").gte("ate", diasAtras(0)).order("de"),
+  ]);
+  const closers = pessoas.filter((p) => p.papel === "closer");
+  const lista = (horarios ?? []) as Horario[];
+  // Mesmo instante pode vir escrito de jeitos diferentes: compara pelo ISO.
+  const chave = (closer: string, instante: string) => `${closer}|${new Date(instante).toISOString()}`;
+  const callDe = new Map((calls ?? []).map((c) => [chave(c.closer_id ?? "", c.inicio ?? ""), c]));
+
+  // Closer ausente com call marcada no período da ausência: pede remanejar.
+  const { data: callsFuturas } = await supabase
+    .from("leads")
+    .select("closer_id, inicio")
+    .eq("status", "agendado")
+    .gte("inicio", diasAtras(0));
+  const alertas = closers
+    .map((c) => ({
+      ...c,
+      calls: (callsFuturas ?? []).filter(
+        (l) =>
+          l.closer_id === c.id &&
+          (ausencias ?? []).some(
+            (a) =>
+              a.closer_id === c.id &&
+              new Date(a.de) <= new Date(l.inicio!) &&
+              new Date(a.ate) > new Date(l.inicio!),
+          ),
+      ).length,
+    }))
+    .filter((c) => c.calls > 0);
+
+  const dias = Array.from({ length: DIAS }, (_, i) => somarDias(inicio, i));
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <h1 className="text-2xl font-semibold">Agendas</h1>
+      <p className="mt-1 text-sm text-apagado">
+        Horários de cada closer na semana. Para mudar as faixas de alguém, abra &quot;Horários&quot; ao lado do nome.
+      </p>
+
+      {typeof params.movidas === "string" ? (
+        <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
+          Remanejado: {params.movidas} {params.movidas === "1" ? "call foi" : "calls foram"} para outra closer;{" "}
+          {String(params.devolvidas ?? 0)} {params.devolvidas === "1" ? "voltou" : "voltaram"} para as SDRs remarcarem.
+        </p>
+      ) : null}
+
+      {alertas.map((c) => (
+        <section key={c.id} className="mt-4 rounded-xl border border-power/60 bg-cartao p-4">
+          <p className="font-semibold">
+            {c.nome} está ausente e tem {c.calls} {c.calls === 1 ? "call marcada" : "calls marcadas"} no período.
+          </p>
+          <p className="text-sm text-apagado">
+            Remanejar passa cada call para outra closer livre no mesmo horário (quem tem menos calls no dia
+            primeiro). A que não couber volta para a SDR remarcar.
+          </p>
+          <Remanejar closer={c.id} />
+        </section>
+      ))}
+
+      {closers.length === 0 ? (
+        <p className="mt-6 rounded-xl border border-borda bg-cartao p-4 text-sm">
+          Nenhuma closer ativa. Cadastre em Equipe de vendas.
+        </p>
+      ) : (
+        <>
+          <ul className="mt-6 flex flex-wrap gap-2 text-sm">
+            {closers.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/horarios?closer=${c.id}`}
+                  className="inline-block rounded-full border border-borda px-3 py-1 hover:border-power"
+                >
+                  Horários de {c.nome}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <nav className="mt-6 flex items-center justify-between text-sm">
+            <Link href={`/agendas?inicio=${somarDias(inicio, -DIAS)}`} className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
+              ← Semana anterior
+            </Link>
+            {inicio !== dia ? (
+              <Link href="/agendas" className="text-apagado hover:text-texto">
+                Hoje
+              </Link>
+            ) : null}
+            <Link href={`/agendas?inicio=${somarDias(inicio, DIAS)}`} className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
+              Próxima semana →
+            </Link>
+          </nav>
+
+          <div className="mt-4 space-y-4">
+            {dias.map((d) => {
+              const doDia = lista.filter((h) => diaDe(h.inicio) === d);
+              // Sábado e domingo só aparecem se alguém tiver horário.
+              if (!doDia.length && [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) return null;
+              return (
+                <section key={d} className="rounded-xl border border-borda bg-cartao">
+                  <h2 className="border-b border-borda px-4 py-2 font-semibold">
+                    {SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()]}, {d.slice(8)}/{d.slice(5, 7)}
+                  </h2>
+                  <ul className="divide-y divide-borda">
+                    {closers.map((c) => {
+                      const daCloser = doDia.filter((h) => h.closer_id === c.id);
+                      const livres = daCloser.filter((h) => h.situacao === "livre").length;
+                      return (
+                        <li key={c.id} className="px-4 py-3">
+                          <p className="text-sm">
+                            <span className="font-semibold">{c.nome}</span>{" "}
+                            <span className="text-apagado">
+                              · {daCloser.length ? `${livres} livres de ${daCloser.length}` : "sem horários"}
+                            </span>
+                          </p>
+                          {daCloser.length ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {daCloser.map((h) => {
+                                const call = callDe.get(chave(h.closer_id, h.inicio));
+                                return (
+                                  <span
+                                    key={h.inicio}
+                                    title={
+                                      call
+                                        ? call.nome
+                                        : h.situacao === "reservado"
+                                          ? `Reservado por ${h.reservado_por}`
+                                          : undefined
+                                    }
+                                    className={`rounded-md border px-2 py-1 text-xs tabular-nums ${
+                                      call
+                                        ? "border-power bg-power/20"
+                                        : h.situacao === "livre"
+                                          ? "border-borda"
+                                          : "border-borda text-apagado opacity-60"
+                                    }`}
+                                  >
+                                    {horaDe(h.inicio)}
+                                    {call ? ` · ${call.nome.split(" ")[0]}` : ""}
+                                    {!call && h.situacao === "reservado" ? ` · reservado (${h.reservado_por})` : ""}
+                                    {!call && h.situacao === "ocupado" ? " · bloqueado" : ""}
+                                    {h.situacao === "ausente" ? " · ausente" : ""}
+                                    {h.situacao === "passou" && !call ? " · passou" : ""}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+
+          <section className="mt-10">
+            <h2 className="font-semibold">Ausências</h2>
+            <p className="text-sm text-apagado">Férias, folga, doença: a closer some da agenda das SDRs no período.</p>
+            <NovaAusencia closers={closers} hoje={dia} />
+            {ausencias?.length ? (
+              <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+                {ausencias.map((a) => (
+                  <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                    <span>
+                      <span className="font-semibold">{nomes[a.closer_id] ?? "Closer"}</span> · de{" "}
+                      {formatarQuando(a.de)} até {formatarQuando(a.ate)}
+                      {a.motivo ? ` · ${a.motivo}` : ""}
+                    </span>
+                    <ApagarAusencia id={a.id} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

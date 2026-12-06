@@ -607,6 +607,17 @@ async function testarEquipeDeVendas() {
   );
 }
 
+// Um dia útil daqui a pelo menos 2 dias, e um horário dele em Brasília.
+// Closer sem faixas salvas atende seg a sex das 9h às 19h, de hora em hora.
+function diaUtil() {
+  let alvo = new Date(Date.now() + 2 * 86_400_000);
+  while ([0, 6].includes(new Date(`${alvo.toISOString().slice(0, 10)}T12:00:00Z`).getUTCDay())) {
+    alvo = new Date(alvo.getTime() + 86_400_000);
+  }
+  const dia = alvo.toISOString().slice(0, 10);
+  return { dia, as: (hora) => new Date(`${dia}T${hora}:00-03:00`).toISOString() };
+}
+
 // Parcerias, etapa B: leads, quadro da closer, venda, perdido e ofertas.
 async function testarLeads() {
   const sdr1 = await criarPessoa("SDR1", "sdr");
@@ -617,23 +628,24 @@ async function testarLeads() {
   const estrategista = await criarPessoa("EST", "estrategista");
   const anonimo = createClient(URL, ANON, semSessao);
   const daqui = (horas) => new Date(Date.now() + horas * 3_600_000).toISOString();
+  const { dia, as } = diaUtil();
   const codigo = (error) => error?.message ?? "";
   const novo = (closer, inicio, nome = `${MARCA} lead`) => ({
     p_lead: null, p_nome: nome, p_whatsapp: "(11) 90000-0000", p_instagram: "", p_email: "lead@example.com",
     p_origem: "seguidor", p_perfil: "", p_observacao: "", p_closer: closer, p_inicio: inicio,
   });
 
-  const { data: l1, error: e1 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(3)));
+  const { data: l1, error: e1 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, as("10:00")));
   confere("SDR agenda call com closer ativa", !e1 && Boolean(l1));
 
   const { error: cedo } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(1)));
   confere("banco recusa call com menos de 2 horas", codigo(cedo).includes("ANTECEDENCIA"));
-  const { error: ocupado } = await sdr2.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(3.5)));
+  const { error: ocupado } = await sdr2.cliente.rpc("agendar_call", novo(closer1.perfilId, as("10:00")));
   confere("banco recusa horário ocupado da closer", codigo(ocupado).includes("HORARIO_OCUPADO"));
-  const { error: naoCloser } = await sdr1.cliente.rpc("agendar_call", novo(sdr2.perfilId, daqui(5)));
+  const { error: naoCloser } = await sdr1.cliente.rpc("agendar_call", novo(sdr2.perfilId, as("14:00")));
   confere("banco recusa agendar com quem não é closer", codigo(naoCloser).includes("CLOSER_INVALIDA"));
   for (const [quem, cliente] of [["closer", closer1.cliente], ["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
-    const { error } = await cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(8)));
+    const { error } = await cliente.rpc("agendar_call", novo(closer1.perfilId, as("15:00")));
     confere(`${quem} não agenda call`, Boolean(error));
   }
 
@@ -659,22 +671,22 @@ async function testarLeads() {
   });
   confere("ninguém grava lead direto, só pelas funções", !mexeu?.length && Boolean(inseriu));
 
-  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(daqui(3)));
-  const { data: ocupados } = await sdr2.cliente.rpc("horarios_ocupados", { p_dia: dia });
+  const { data: agendaDaOutra } = await sdr2.cliente.rpc("horarios", { p_de: dia, p_ate: dia });
+  const dez = (agendaDaOutra ?? []).find((h) => h.closer_id === closer1.perfilId && h.inicio === as("10:00").replace(".000Z", "+00:00"))
+    ?? (agendaDaOutra ?? []).find((h) => h.closer_id === closer1.perfilId && new Date(h.inicio).toISOString() === as("10:00"));
   confere(
     "outra SDR vê o horário ocupado, sem dados do lead",
-    (ocupados ?? []).some((o) => o.closer_id === closer1.perfilId) &&
-      (ocupados ?? []).every((o) => Object.keys(o).sort().join() === "closer_id,inicio"),
+    dez?.situacao === "ocupado" && Object.keys(dez).every((k) => !["nome", "whatsapp", "lead_id"].includes(k)),
   );
-  const { data: ocupadosEst } = await estrategista.cliente.rpc("horarios_ocupados", { p_dia: dia });
-  confere("estrategista não vê horários das closers", !ocupadosEst?.length);
+  const { data: agendaEst } = await estrategista.cliente.rpc("horarios", { p_de: dia, p_ate: dia });
+  confere("estrategista não vê horários das closers", !agendaEst?.length);
 
   const { error: remarcouAlheio } = await sdr2.cliente.rpc("remarcar_call", {
-    p_lead: l1, p_closer: closer1.perfilId, p_inicio: daqui(6), p_motivo: "",
+    p_lead: l1, p_closer: closer1.perfilId, p_inicio: as("16:00"), p_motivo: "",
   });
   confere("outra SDR não remarca", codigo(remarcouAlheio).includes("LEAD_INVALIDO"));
   const { error: remarcou } = await sdr1.cliente.rpc("remarcar_call", {
-    p_lead: l1, p_closer: closer1.perfilId, p_inicio: daqui(6), p_motivo: "pediu",
+    p_lead: l1, p_closer: closer1.perfilId, p_inicio: as("16:00"), p_motivo: "pediu",
   });
   confere("SDR dona remarca antes do horário", !remarcou);
 
@@ -758,7 +770,7 @@ async function testarLeads() {
   const { error: aprovou } = await gestor.cliente.rpc("decidir_pedido", { p_pedido: pedido, p_decisao: "aprovado_unico" });
   confere("admin aprova o pedido", !aprovou);
 
-  const { data: l3 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(9), `${MARCA} lead 3`));
+  const { data: l3 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, as("17:00"), `${MARCA} lead 3`));
   const { error: vendaPedido } = await closer1.cliente.rpc("registrar_venda", {
     p_lead: l3, p_condicao: null, p_pedido: pedido, p_entrada_como: "PIX", p_primeira_parcela: "2027-01-10", p_referido: true,
   });
@@ -775,6 +787,173 @@ async function testarLeads() {
   confere("closer desativada não lê nem move leads", !leadsDesativada?.length && Boolean(statusDesativada));
 }
 
+// Parcerias, etapa C: agenda das closers, reserva, bloqueio, ausência e remanejar.
+async function testarAgenda() {
+  const c1 = await criarPessoa("CLOSER1", "closer");
+  const c2 = await criarPessoa("CLOSER2", "closer");
+  const sdr1 = await criarPessoa("SDR1", "sdr");
+  const sdr2 = await criarPessoa("SDR2", "sdr");
+  const gestor = await criarPessoa("ADMV", "admin");
+  // "Z" no nome: no empate do remanejar vale a ordem alfabética.
+  const coringa = await criarPessoa("ZCORINGA", "admin");
+  const estrategista = await criarPessoa("EST", "estrategista");
+  const anonimo = createClient(URL, ANON, semSessao);
+  await servico.from("perfis").update({ atende_calls: true }).eq("id", coringa.perfilId);
+  const codigo = (error) => error?.message ?? "";
+
+  const { dia, as } = diaUtil();
+  const dow = new Date(`${dia}T12:00:00Z`).getUTCDay();
+  const lead = (closer, hora, nome = `${MARCA} lead`) => ({
+    p_lead: null, p_nome: nome, p_whatsapp: "1", p_instagram: "", p_email: "", p_origem: "seguidor",
+    p_perfil: "", p_observacao: "", p_closer: closer, p_inicio: as(hora),
+  });
+
+  const { error: salvou } = await c1.cliente.rpc("salvar_horarios", {
+    p_closer: c1.perfilId,
+    p_faixas: [
+      { dia: dow, inicio: "09:00", fim: "10:00" },
+      { dia: dow, inicio: "10:00", fim: "11:00" },
+      { dia: dow, inicio: "14:00", fim: "15:00" },
+    ],
+    p_duracao: 45,
+    p_intervalo: 15,
+  });
+  const { data: faixas } = await servico.from("faixas_horario").select("inicio").eq("closer_id", c1.perfilId);
+  confere("closer salva os horários e faixas encostadas viram uma", !salvou && faixas?.length === 2);
+  const { error: alheio } = await c2.cliente.rpc("salvar_horarios", { p_closer: c1.perfilId, p_faixas: [], p_duracao: 45, p_intervalo: 15 });
+  confere("closer não mexe nos horários de outra", codigo(alheio).includes("SEM_PERMISSAO"));
+  const { error: daSdr } = await sdr1.cliente.rpc("salvar_horarios", { p_closer: c1.perfilId, p_faixas: [], p_duracao: 45, p_intervalo: 15 });
+  confere("SDR não mexe em horários", codigo(daSdr).includes("SEM_PERMISSAO"));
+
+  const grade = async (cliente, closer) =>
+    ((await cliente.rpc("horarios", { p_de: dia, p_ate: dia })).data ?? []).filter((h) => h.closer_id === closer);
+  const hora = (h) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(h.inicio));
+  const doC1 = await grade(sdr1.cliente, c1.perfilId);
+  confere("grade da closer sai das faixas (9h, 10h e 14h)", doC1.map(hora).join() === "09:00,10:00,14:00");
+  const doC2 = await grade(sdr1.cliente, c2.perfilId);
+  confere("closer sem faixas tem o padrão das 9h às 19h", doC2.length === 10);
+  const doCoringa = await grade(sdr1.cliente, coringa.perfilId);
+  confere("admin que atende calls aparece na agenda", doCoringa.length === 10);
+  const doGestor = await grade(sdr1.cliente, gestor.perfilId);
+  confere("admin que não atende calls não aparece", doGestor.length === 0);
+  for (const [quem, cliente] of [["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+    const { data, error } = await cliente.rpc("horarios", { p_de: dia, p_ate: dia });
+    confere(`${quem} não lê a agenda`, Boolean(error) || !data?.length);
+  }
+
+  const { error: fora } = await sdr1.cliente.rpc("agendar_call", lead(c1.perfilId, "09:30"));
+  confere("banco recusa horário fora da grade", codigo(fora).includes("HORARIO_FORA"));
+  const { error: semAtender } = await sdr1.cliente.rpc("agendar_call", lead(gestor.perfilId, "09:00"));
+  confere("banco recusa admin que não atende calls", codigo(semAtender).includes("CLOSER_INVALIDA"));
+  const { error: agendou } = await sdr1.cliente.rpc("agendar_call", lead(c1.perfilId, "09:00"));
+  confere("SDR agenda num horário da grade", !agendou);
+  confere("horário agendado fica ocupado", (await grade(sdr2.cliente, c1.perfilId))[0]?.situacao === "ocupado");
+
+  // Reserva
+  const { data: reserva, error: reservou } = await sdr1.cliente.rpc("reservar_horario", {
+    p_closer: c1.perfilId, p_inicio: as("10:00"), p_minutos: 30, p_nome: "Lead reservado", p_whatsapp: "9",
+  });
+  confere("SDR reserva um horário", !reservou && Boolean(reserva));
+  const vistoPelaOutra = (await grade(sdr2.cliente, c1.perfilId))[1];
+  confere(
+    "a outra SDR vê \"reservado por\", sem os dados da reserva",
+    vistoPelaOutra?.situacao === "reservado" && vistoPelaOutra.reservado_por?.includes("SDR1") && !vistoPelaOutra.reserva_id,
+  );
+  const vistoPelaCloser = (await grade(c1.cliente, c1.perfilId))[1];
+  confere("a closer não vê reservas", vistoPelaCloser?.situacao === "livre" && !vistoPelaCloser.reservado_por);
+  const { data: reservasCloser } = await c1.cliente.from("reservas").select("id");
+  const { data: reservasOutra } = await sdr2.cliente.from("reservas").select("id");
+  confere("só a dona e o admin leem a reserva", !reservasCloser?.length && !reservasOutra?.length);
+  const { error: furou } = await sdr2.cliente.rpc("agendar_call", lead(c1.perfilId, "10:00"));
+  confere("outra SDR não agenda no horário reservado", codigo(furou).includes("HORARIO_RESERVADO"));
+  const { error: reservaDupla } = await sdr2.cliente.rpc("reservar_horario", {
+    p_closer: c1.perfilId, p_inicio: as("10:00"), p_minutos: 30, p_nome: "x", p_whatsapp: "",
+  });
+  confere("um horário só tem uma reserva", codigo(reservaDupla).includes("HORARIO_RESERVADO"));
+  const { error: soltouAlheia } = await sdr2.cliente.rpc("soltar_reserva", { p_reserva: reserva });
+  confere("SDR não solta reserva de outra", codigo(soltouAlheia).includes("RESERVA"));
+  const { error: usouReserva } = await sdr1.cliente.rpc("agendar_call", lead(c1.perfilId, "10:00"));
+  const { data: confirmada } = await servico.from("reservas").select("status").eq("id", reserva).single();
+  confere("a dona agenda no horário reservado e a reserva vira confirmada", !usouReserva && confirmada?.status === "confirmada");
+
+  const minhas = [];
+  for (const h of ["11:00", "12:00", "13:00"]) {
+    const { data } = await sdr2.cliente.rpc("reservar_horario", {
+      p_closer: c2.perfilId, p_inicio: as(h), p_minutos: 15, p_nome: "x", p_whatsapp: "",
+    });
+    minhas.push(data);
+  }
+  const { error: quarta } = await sdr2.cliente.rpc("reservar_horario", {
+    p_closer: c2.perfilId, p_inicio: as("15:00"), p_minutos: 15, p_nome: "x", p_whatsapp: "",
+  });
+  confere("no máximo 3 reservas ativas por SDR", minhas.every(Boolean) && codigo(quarta).includes("LIMITE_RESERVAS"));
+  const { error: soltou } = await sdr2.cliente.rpc("soltar_reserva", { p_reserva: minhas[0] });
+  confere("a dona solta a própria reserva", !soltou);
+  const { error: closerReserva } = await c1.cliente.rpc("reservar_horario", {
+    p_closer: c2.perfilId, p_inicio: as("16:00"), p_minutos: 15, p_nome: "x", p_whatsapp: "",
+  });
+  confere("closer não reserva horário", codigo(closerReserva).includes("SEM_PERMISSAO"));
+
+  // Bloqueio
+  const { error: bloqueou } = await c1.cliente.rpc("bloquear_horario", {
+    p_closer: c1.perfilId, p_inicio: as("14:00"), p_fim: as("14:30"), p_motivo: "médico",
+  });
+  confere("closer bloqueia horário", !bloqueou && (await grade(sdr1.cliente, c1.perfilId))[2]?.situacao === "ocupado");
+  const { error: bloqueioComCall } = await c1.cliente.rpc("bloquear_horario", {
+    p_closer: c1.perfilId, p_inicio: as("09:00"), p_fim: as("09:30"), p_motivo: "",
+  });
+  confere("não bloqueia horário com call", codigo(bloqueioComCall).includes("TEM_CALL"));
+  for (const [quem, cliente] of [["outra closer", c2.cliente], ["SDR", sdr1.cliente]]) {
+    const { error } = await cliente.rpc("bloquear_horario", {
+      p_closer: c1.perfilId, p_inicio: as("15:00"), p_fim: as("15:30"), p_motivo: "",
+    });
+    confere(`${quem} não bloqueia a agenda da closer`, codigo(error).includes("SEM_PERMISSAO"));
+  }
+  const { data: bloqueiosSdr } = await sdr1.cliente.from("bloqueios").select("motivo");
+  confere("SDR não lê o motivo do bloqueio", !bloqueiosSdr?.length);
+
+  // Ausência e remanejar
+  const { error: ausenciaCloser } = await c1.cliente.rpc("registrar_ausencia", {
+    p_closer: c1.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "",
+  });
+  confere("closer não marca ausência", codigo(ausenciaCloser).includes("SEM_PERMISSAO"));
+  const { error: ausente } = await gestor.cliente.rpc("registrar_ausencia", {
+    p_closer: c1.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "folga",
+  });
+  confere("admin marca ausência", !ausente && (await grade(sdr1.cliente, c1.perfilId)).every((h) => h.situacao === "ausente"));
+  const { error: comAusente } = await sdr1.cliente.rpc("agendar_call", lead(c1.perfilId, "14:00"));
+  confere("banco recusa call com closer ausente", codigo(comAusente).includes("CLOSER_AUSENTE"));
+  const { error: remanejouCloser } = await c1.cliente.rpc("remanejar_calls", { p_closer: c1.perfilId });
+  confere("closer não remaneja", codigo(remanejouCloser).includes("SEM_PERMISSAO"));
+  const { data: r1 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c1.perfilId });
+  const { data: foram } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
+  // Primeira call: empate (0 calls), vai pela ordem alfabética (CLOSER2).
+  // Segunda: a CLOSER2 já tem 1, então vai para quem tem menos (o coringa).
+  confere(
+    "remanejar reparte as calls pela closer presente com menos calls no dia",
+    r1?.movidas === 2 &&
+      foram?.filter((l) => l.closer_id === c2.perfilId).length === 1 &&
+      foram?.filter((l) => l.closer_id === coringa.perfilId).length === 1,
+  );
+  await gestor.cliente.rpc("registrar_ausencia", { p_closer: c2.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
+  const { data: r2 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c2.perfilId });
+  const { data: noCoringa } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
+  confere("admin que atende calls recebe call remanejada", r2?.movidas === 1 && noCoringa?.every((l) => l.closer_id === coringa.perfilId));
+  await gestor.cliente.rpc("registrar_ausencia", { p_closer: coringa.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
+  const { data: r3 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: coringa.perfilId });
+  const { data: voltaram } = await servico.from("leads").select("status").eq("sdr_id", sdr1.perfilId);
+  confere("sem closer livre, a call volta para a SDR remarcar", r3?.devolvidas === 2 && voltaram?.every((l) => l.status === "remarcar"));
+
+  const { data: equipe } = await sdr1.cliente.rpc("equipe_vendas");
+  confere(
+    "SDR vê o admin que atende calls como closer",
+    (equipe ?? []).some((p) => p.id === coringa.perfilId && p.papel === "closer") &&
+      !(equipe ?? []).some((p) => p.id === gestor.perfilId),
+  );
+  const { data: virou } = await c1.cliente.from("perfis").update({ atende_calls: true }).eq("id", c1.perfilId).select("id");
+  confere("só o admin liga \"atende calls\"", !virou?.length);
+}
+
 try {
   await limpar();
   await testar();
@@ -782,6 +961,8 @@ try {
   await testarEquipeDeVendas();
   await limpar();
   await testarLeads();
+  await limpar();
+  await testarAgenda();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

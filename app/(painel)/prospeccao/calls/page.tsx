@@ -10,7 +10,8 @@ import {
   voltouParaMarcar,
 } from "@/lib/vendas";
 import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../../dados-vendas";
-import { AcoesDoAceite, Transferir } from "./acoes";
+import { tempoRestante } from "@/lib/agenda-closers";
+import { AcoesDoAceite, SoltarReserva, Transferir } from "./acoes";
 
 const AVISOS: Record<string, string> = {
   agendada: "Call agendada. Ela já aparece no CRM da closer.",
@@ -28,7 +29,7 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
   const { ok } = await searchParams;
 
   const desde = diasAtras(DIAS_ACOMPANHAR);
-  const [{ pessoas, nomes }, { data }, { data: motivos }] = await Promise.all([
+  const [{ pessoas, nomes }, { data }, { data: motivos }, { data: reservas }] = await Promise.all([
     equipeDeVendas(supabase, false),
     supabase
       .from("leads")
@@ -37,6 +38,13 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
       .or(`status.in.(aceitou,agendado,noshow,remarcar,perdido),atualizado_em.gte."${desde}"`)
       .order("inicio", { ascending: true, nullsFirst: false }),
     supabase.from("motivos_perda").select("id, texto").eq("ativo", true).order("ordem"),
+    supabase
+      .from("reservas")
+      .select("id, closer_id, inicio, expira_em, nome, whatsapp")
+      .eq("sdr_id", perfil.id)
+      .eq("status", "ativa")
+      .gt("expira_em", diasAtras(0))
+      .order("inicio"),
   ]);
   const leads = (data ?? []) as LeadLido[];
   const dia = hoje();
@@ -67,6 +75,30 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
         <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
           {AVISOS[ok]}
         </p>
+      ) : null}
+
+      {reservas?.length ? (
+        <Secao titulo="Minhas reservas" vazio="">
+          {reservas.map((r) => (
+            <li key={r.id} className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                <div>
+                  <p className="font-semibold">{r.nome || "Lead sem nome"}</p>
+                  <p className="text-sm text-apagado">
+                    {formatarQuando(r.inicio)} com {nomes[r.closer_id] ?? "closer"}
+                  </p>
+                </div>
+                <p className="text-sm text-atencao">{tempoRestante(r.expira_em, agora)}</p>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/prospeccao/agendar?reserva=${r.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+                  Agendar
+                </Link>
+                <SoltarReserva id={r.id} />
+              </div>
+            </li>
+          ))}
+        </Secao>
       ) : null}
 
       <Secao titulo="Calls para marcar" vazio="Nada voltou para você marcar.">

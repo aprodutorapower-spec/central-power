@@ -95,3 +95,21 @@ export async function alternarAtivo(_anterior: Resultado, formData: FormData): P
   revalidatePath("/equipe");
   return {};
 }
+
+// Admin que também atende calls (o Haron como closer coringa): aparece para as
+// SDRs como closer e ganha agenda própria.
+export async function alternarAtendeCalls(_anterior: Resultado, formData: FormData): Promise<Resultado> {
+  const { supabase, perfil } = await obterSessao();
+  if (perfil?.papel !== "admin") return { erro: "Só o admin pode fazer isso." };
+
+  const { data, error } = await supabase
+    .from("perfis")
+    .update({ atende_calls: formData.get("atende") === "sim" })
+    .eq("id", String(formData.get("perfil_id") ?? ""))
+    .eq("papel", "admin")
+    .select("id");
+  if (error || !data?.length) return { erro: "Não foi possível mudar." };
+
+  revalidatePath("/equipe");
+  return {};
+}

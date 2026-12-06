@@ -76,6 +76,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const },
         { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const },
+        { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const },
@@ -94,6 +95,7 @@ function menuDoPapel(papel: Papel | undefined) {
     case "closer":
       return [
         { href: "/crm", rotulo: "Meu CRM", curto: "CRM", icone: "crm" as const },
+        { href: "/horarios", rotulo: "Meus horários", curto: "Horários", icone: "agendar" as const },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
       ];
     default:

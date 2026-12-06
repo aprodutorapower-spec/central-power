@@ -14,14 +14,6 @@ async function daSdr() {
   return sessao.perfil?.papel === "sdr" ? sessao : null;
 }
 
-// Horários já ocupados das closers num dia (só closer e horário).
-export async function horariosOcupados(dia: string) {
-  const sessao = await daSdr();
-  if (!sessao || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return [];
-  const { data } = await sessao.supabase.rpc("horarios_ocupados", { p_dia: dia });
-  return (data ?? []) as { closer_id: string; inicio: string }[];
-}
-
 // Um formulário só para os três casos: lead novo, lead que voltou para marcar
 // e remarcação a pedido do lead. "Aceitou sem horário" grava sem closer.
 export async function agendar(_anterior: Resultado, f: FormData): Promise<Resultado> {
@@ -53,11 +45,8 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
     aviso = "aceite";
   } else {
     const closer = texto(f, "closer");
-    const dia = texto(f, "dia");
-    const hora = texto(f, "hora");
-    if (!closer) return { erro: "Escolha a closer." };
-    if (!dia || !hora) return { erro: "Escolha o dia e o horário." };
-    const inicio = instanteDeBrasilia(dia, hora);
+    const inicio = texto(f, "inicio");
+    if (!closer || !inicio) return { erro: "Escolha um horário." };
     if (remarcar && lead) {
       ({ error } = await supabase.rpc("remarcar_call", {
         p_lead: lead,
@@ -121,4 +110,33 @@ export async function transferir(_anterior: Resultado, f: FormData): Promise<Res
   if (error) return { erro: mensagemDeErro(error) };
   revalidatePath("/prospeccao", "layout");
   redirect("/prospeccao/calls?ok=transferido");
+}
+
+// Segura closer + horário por alguns minutos enquanto a SDR negocia com o lead.
+export async function reservar(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR reserva horário." };
+  const closer = texto(f, "closer");
+  const inicio = texto(f, "inicio");
+  if (!closer || !inicio) return { erro: "Escolha um horário para reservar." };
+  if (!texto(f, "nome")) return { erro: "Escreva o nome do lead para reservar." };
+  const { error } = await sessao.supabase.rpc("reservar_horario", {
+    p_closer: closer,
+    p_inicio: inicio,
+    p_minutos: Number(texto(f, "minutos")) || 30,
+    p_nome: texto(f, "nome"),
+    p_whatsapp: texto(f, "whatsapp"),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/prospeccao", "layout");
+  return { ok: "Horário reservado para você. Agende antes de vencer, ou solte em Minhas calls." };
+}
+
+export async function soltarReserva(id: string): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR solta a reserva." };
+  const { error } = await sessao.supabase.rpc("soltar_reserva", { p_reserva: id });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/prospeccao", "layout");
+  return { ok: "Reserva solta." };
 }

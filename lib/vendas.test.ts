@@ -4,8 +4,6 @@ import { test } from "node:test";
 import {
   ehVendaCheia,
   formatarQuando,
-  gradeDeHorarios,
-  situacaoDoHorario,
   textoDoEvento,
   instanteDeBrasilia,
   mensagemDeErro,
@@ -69,19 +67,6 @@ test("o que volta para a SDR marcar", () => {
 test("erro do banco vira mensagem em português", () => {
   assert.match(mensagemDeErro({ message: "ANTECEDENCIA" }), /2 horas/);
   assert.match(mensagemDeErro({ message: "qualquer" }), /Não foi possível/);
-});
-
-test("grade de horários e situação de cada um", () => {
-  const grade = gradeDeHorarios();
-  assert.equal(grade[0], "08:00");
-  assert.equal(grade.at(-1), "21:00");
-  // Agora: 07/12 às 12h de Brasília.
-  const agora = new Date("2026-12-07T15:00:00Z");
-  const ocupados = ["2026-12-07T19:00:00.000Z"]; // 16h
-  assert.equal(situacaoDoHorario("2026-12-07", "13:30", ocupados, agora), "passou");
-  assert.equal(situacaoDoHorario("2026-12-07", "14:00", ocupados, agora), "livre");
-  assert.equal(situacaoDoHorario("2026-12-07", "15:30", ocupados, agora), "ocupado");
-  assert.equal(situacaoDoHorario("2026-12-07", "17:00", ocupados, agora), "livre");
 });
 
 test("histórico do lead em português", () => {

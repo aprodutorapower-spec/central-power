@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { adicionarPessoa, alternarAtivo, definirSenhaDaEquipe, type Resultado } from "./actions";
+import { adicionarPessoa, alternarAtendeCalls, alternarAtivo, definirSenhaDaEquipe, type Resultado } from "./actions";
 
 const VAZIO: Resultado = {};
 const CAMPO =
@@ -143,6 +143,36 @@ export function LinhaDaEquipe({ id, nome, email, papel, situacao }: Props) {
           {senha.ok}
         </p>
       ) : null}
+    </li>
+  );
+}
+
+export function AdminQueAtende({ id, nome, atende }: { id: string; nome: string; atende: boolean }) {
+  const [r, acao, mudando] = useActionState(alternarAtendeCalls, VAZIO);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4">
+      <div>
+        <p className="font-semibold">{nome}</p>
+        <p className="text-sm text-apagado">
+          {atende ? "Atende calls: aparece para as SDRs como closer" : "Não atende calls"}
+        </p>
+        {r.erro ? (
+          <p className="text-sm text-power-claro" role="alert">
+            {r.erro}
+          </p>
+        ) : null}
+      </div>
+      <form action={acao}>
+        <input type="hidden" name="perfil_id" value={id} />
+        <input type="hidden" name="atende" value={atende ? "nao" : "sim"} />
+        <button
+          type="submit"
+          disabled={mudando}
+          className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power disabled:opacity-60"
+        >
+          {atende ? "Parar de atender calls" : "Passar a atender calls"}
+        </button>
+      </form>
     </li>
   );
 }

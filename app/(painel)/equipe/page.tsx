@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { NOME_DO_PAPEL, PAPEIS_DA_EQUIPE } from "@/lib/papeis";
 import { obterSessao } from "@/lib/sessao";
-import { LinhaDaEquipe, NovaPessoa } from "./linha-da-equipe";
+import { AdminQueAtende, LinhaDaEquipe, NovaPessoa } from "./linha-da-equipe";
 
 const TITULO = { sdr: "SDRs", closer: "Closers" } as const;
 
@@ -9,11 +9,14 @@ export default async function EquipePage() {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "admin") redirect("/");
 
-  const { data: pessoas } = await supabase
-    .from("perfis")
-    .select("id, nome, email, papel, ativo, user_id")
-    .in("papel", [...PAPEIS_DA_EQUIPE])
-    .order("nome");
+  const [{ data: pessoas }, { data: admins }] = await Promise.all([
+    supabase
+      .from("perfis")
+      .select("id, nome, email, papel, ativo, user_id")
+      .in("papel", [...PAPEIS_DA_EQUIPE])
+      .order("nome"),
+    supabase.from("perfis").select("id, nome, atende_calls").eq("papel", "admin").eq("ativo", true).order("nome"),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -55,6 +58,18 @@ export default async function EquipePage() {
           </section>
         );
       })}
+
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-apagado">Admins que atendem calls</h2>
+        <p className="mt-1 text-sm text-apagado">
+          Admin que também faz call (closer coringa) ganha agenda em Agendas e aparece para as SDRs.
+        </p>
+        <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao">
+          {(admins ?? []).map((a) => (
+            <AdminQueAtende key={a.id} id={a.id} nome={a.nome} atende={a.atende_calls} />
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }

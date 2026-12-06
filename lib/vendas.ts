@@ -7,8 +7,6 @@ import { somarDias } from "./datas.ts";
 
 export const ANTECEDENCIA_MINUTOS = 120;
 export const LIMITE_AGENDAMENTOS_HORA = 30;
-// Call de 45 minutos + 15 de intervalo (vira configuração por closer na etapa C).
-export const MINUTOS_POR_CALL = 60;
 // Venda cheia: contrato (entrada + parcelas) a partir deste valor.
 export const VENDA_CHEIA = 28000;
 
@@ -30,10 +28,6 @@ export const FOLLOWUPS = ["1 semana", "2 semanas", "1 mês", "2 meses", "não re
 // Como a entrada foi paga (parcelas são sempre PIX ou boleto; cartão só na entrada).
 export const ENTRADA_COMO = ["PIX", "Boleto", "Cartão (até 12x)"] as const;
 
-// Grade de horários que a SDR vê ao agendar, até a agenda da etapa C chegar.
-export const PRIMEIRO_HORARIO = "08:00";
-export const ULTIMO_HORARIO = "21:00";
-export const PASSO_DA_GRADE_MINUTOS = 30;
 
 export const nomeDaOrigem = (id: string) => ORIGENS.find(([o]) => o === id)?.[1] ?? id;
 
@@ -174,35 +168,6 @@ export function formatarQuando(instante: string | null) {
   return `${semana} ${p("day")}/${p("month")}, ${p("hour")}:${p("minute")}`;
 }
 
-// Horários da grade de um dia ("08:00", "08:30", ... "21:00").
-export function gradeDeHorarios() {
-  const [hi, mi] = PRIMEIRO_HORARIO.split(":").map(Number);
-  const [hf, mf] = ULTIMO_HORARIO.split(":").map(Number);
-  const lista: string[] = [];
-  for (let m = hi * 60 + mi; m <= hf * 60 + mf; m += PASSO_DA_GRADE_MINUTOS) {
-    lista.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
-  }
-  return lista;
-}
-
-export type SituacaoHorario = "livre" | "ocupado" | "passou";
-
-// Mesma regra do banco: menos de 2 horas de antecedência "passou"; outra call
-// da closer a menos de 60 minutos "ocupado". O banco confere de novo ao gravar.
-export function situacaoDoHorario(
-  dia: string,
-  hora: string,
-  ocupadosDaCloser: string[],
-  agora: Date,
-): SituacaoHorario {
-  const instante = new Date(instanteDeBrasilia(dia, hora)).getTime();
-  if (instante < agora.getTime() + ANTECEDENCIA_MINUTOS * 60_000) return "passou";
-  const perto = ocupadosDaCloser.some(
-    (o) => Math.abs(new Date(o).getTime() - instante) < MINUTOS_POR_CALL * 60_000,
-  );
-  return perto ? "ocupado" : "livre";
-}
-
 // Link para abrir a conversa; número brasileiro sem o 55 ganha o 55.
 export function linkDoWhatsapp(numero: string) {
   const digitos = numero.replace(/\D/g, "");
@@ -250,6 +215,10 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
       return "Desistiu antes de marcar";
     case "transferiu":
       return `Transferido de ${nome(d.de)} para ${nome(d.para)}${d.recado ? `: "${d.recado}"` : ""}`;
+    case "remanejou":
+      return `Remanejada de ${nome(d.de_closer_id)} para ${nome(d.closer_id)} (closer ausente)`;
+    case "devolvida":
+      return `Devolvida para a SDR remarcar: ${nome(d.de_closer_id)} ausente`;
     case "venda":
       return `Venda fechada: ${reais(Number(d.total))}`;
     case "perdido":
@@ -276,6 +245,16 @@ const ERROS: Record<string, string> = {
   OFERTA: "Oferta inválida.",
   PEDIDO: "Esse pedido já foi decidido.",
   DECISAO: "Decisão inválida.",
+  HORARIO_FORA: "Esse horário não está liberado na agenda da closer.",
+  CLOSER_AUSENTE: "A closer está ausente nesse horário.",
+  HORARIO_RESERVADO: "Outra SDR está segurando esse horário. Escolha outro.",
+  LIMITE_RESERVAS: "Você já tem 3 horários reservados. Solte um ou agende antes de reservar outro.",
+  FAIXAS_DEMAIS: "No máximo 12 faixas por dia.",
+  TEM_CALL: "Já tem call marcada nesse intervalo. Não dá para bloquear.",
+  BLOQUEIO: "Esse bloqueio não existe mais. Recarregue a página.",
+  AUSENCIA: "Essa ausência não existe mais. Recarregue a página.",
+  RESERVA: "Essa reserva já venceu ou foi solta.",
+  PERIODO: "Confira as datas e horários.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {

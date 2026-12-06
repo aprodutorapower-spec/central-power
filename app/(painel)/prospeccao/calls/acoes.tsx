@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { somarDias } from "@/lib/datas";
-import { desistir, mudarRetomar, transferir, type Resultado } from "../calls-actions";
+import { desistir, mudarRetomar, soltarReserva, transferir, type Resultado } from "../calls-actions";
 
 const VAZIO: Resultado = {};
 const CAMPO =
@@ -122,5 +122,23 @@ export function Transferir({ lead, sdrs }: { lead: string; sdrs: { id: string; n
         </form>
       )}
     </Abre>
+  );
+}
+
+export function SoltarReserva({ id }: { id: string }) {
+  const [r, setR] = useState<Resultado>(VAZIO);
+  const [soltando, soltar] = useTransition();
+  return (
+    <>
+      <button
+        type="button"
+        disabled={soltando}
+        onClick={() => soltar(async () => setR(await soltarReserva(id)))}
+        className={BOTAO}
+      >
+        {soltando ? "Soltando…" : "Soltar horário"}
+      </button>
+      {r.erro ? <Retorno r={r} /> : null}
+    </>
   );
 }
