@@ -66,23 +66,28 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
   );
 }
 
+// Pastas do menu do admin (Ricardo, 06/12/2026, no molde da Central Comercial do PMM).
+const LANCAMENTOS = { rotulo: "Lançamentos", icone: "lancamentos" as const };
+const VENDAS = { rotulo: "Vendas", icone: "crm" as const };
+const GESTAO = { rotulo: "Gestão", icone: "relatorios" as const };
+
 // Cada papel vê só a própria parte. Admin vê lançamentos e vendas.
 function menuDoPapel(papel: Papel | undefined) {
   switch (papel) {
     case "admin":
       return [
-        { href: "/", rotulo: "Visão geral", curto: "Início", icone: "inicio" as const },
-        { href: "/experts", rotulo: "Experts", icone: "experts" as const },
-        { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const },
-        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const },
+        { href: "/", rotulo: "Visão geral", curto: "Início", icone: "inicio" as const, grupo: LANCAMENTOS },
+        { href: "/experts", rotulo: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },
+        { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const, grupo: LANCAMENTOS },
+        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const, grupo: LANCAMENTOS },
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const },
-        { href: "/crm", rotulo: "CRM", icone: "crm" as const },
-        { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const },
-        { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
-        { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const },
-        { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const },
-        { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const },
-        { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const },
+        { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
+        { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
+        { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
+        { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
+        { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
+        { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
+        { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const, grupo: GESTAO },
       ];
     case "estrategista":
       return [

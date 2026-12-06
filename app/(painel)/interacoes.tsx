@@ -17,7 +17,25 @@ type ItemMenu = {
   rotulo: string;
   curto?: string;
   icone: keyof typeof ICONES;
+  // Itens seguidos com o mesmo grupo viram uma pasta no menu.
+  grupo?: { rotulo: string; icone: keyof typeof ICONES };
 };
+
+// Uma entrada do menu: um item solto ou uma pasta com vários.
+type Entrada =
+  | { tipo: "item"; item: ItemMenu }
+  | { tipo: "pasta"; rotulo: string; icone: keyof typeof ICONES; itens: ItemMenu[] };
+
+function entradas(itens: ItemMenu[]): Entrada[] {
+  const lista: Entrada[] = [];
+  for (const item of itens) {
+    const ultima = lista[lista.length - 1];
+    if (item.grupo && ultima?.tipo === "pasta" && ultima.rotulo === item.grupo.rotulo) ultima.itens.push(item);
+    else if (item.grupo) lista.push({ tipo: "pasta", rotulo: item.grupo.rotulo, icone: item.grupo.icone, itens: [item] });
+    else lista.push({ tipo: "item", item });
+  }
+  return lista;
+}
 
 const ICONES = {
   inicio: "M3 12 12 4l9 8M5 10v10h14V10",
@@ -36,6 +54,7 @@ const ICONES = {
   relatorios: "M4 4v16h16M8 16v-4M12 16V8M16 16v-6",
   comissoes: "M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",
   clientes: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM3 21a6 6 0 0 1 12 0M15 13l2 2 4-4",
+  lancamentos: "M4 20 10 14l4 4 6-8M14 10h6v6",
 };
 
 // Marca o item mais específico que bate com a página atual.
@@ -49,90 +68,196 @@ function itemAtual(itens: ItemMenu[], pagina: string) {
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
+const LINK_TOPO = (ativo: boolean) =>
+  ativo ? "border-b-2 border-power pb-0.5 font-semibold" : "pb-0.5 text-apagado hover:text-texto";
+
 // Do tablet para cima o menu fica no topo; no celular quem navega é o MenuInferior.
 export function Menu({ itens }: { itens: ItemMenu[] }) {
-  const atual = itemAtual(itens, usePathname());
+  const pagina = usePathname();
+  const atual = itemAtual(itens, pagina);
 
   return (
-    <nav className="hidden w-full flex-wrap gap-x-5 gap-y-2 text-sm md:flex">
-      {itens.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={item === atual ? "page" : undefined}
-          className={
-            item === atual
-              ? "border-b-2 border-power pb-0.5 font-semibold"
-              : "pb-0.5 text-apagado hover:text-texto"
-          }
-        >
-          {item.rotulo}
-        </Link>
-      ))}
+    <nav className="hidden w-full flex-wrap items-center gap-x-5 gap-y-2 text-sm md:flex">
+      {entradas(itens).map((e) =>
+        e.tipo === "item" ? (
+          <Link
+            key={e.item.href}
+            href={e.item.href}
+            aria-current={e.item === atual ? "page" : undefined}
+            className={LINK_TOPO(e.item === atual)}
+          >
+            {e.item.rotulo}
+          </Link>
+        ) : (
+          <PastaDoTopo key={e.rotulo} rotulo={e.rotulo} itens={e.itens} atual={atual} pagina={pagina} />
+        ),
+      )}
     </nav>
   );
 }
 
+function PastaDoTopo({
+  rotulo,
+  itens,
+  atual,
+  pagina,
+}: {
+  rotulo: string;
+  itens: ItemMenu[];
+  atual: ItemMenu | undefined;
+  pagina: string;
+}) {
+  const [aberta, setAberta] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
+  const ativa = atual ? itens.includes(atual) : false;
+
+  // Fecha ao trocar de página, ao clicar fora e com Esc.
+  const [paginaVista, setPaginaVista] = useState(pagina);
+  if (paginaVista !== pagina) {
+    setPaginaVista(pagina);
+    setAberta(false);
+  }
+  useEffect(() => {
+    if (!aberta) return;
+    const fora = (ev: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(ev.target as Node)) setAberta(false);
+    };
+    const tecla = (ev: KeyboardEvent) => ev.key === "Escape" && setAberta(false);
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", tecla);
+    };
+  }, [aberta]);
+
+  return (
+    <div ref={caixa} className="relative">
+      <button
+        type="button"
+        onClick={() => setAberta((a) => !a)}
+        aria-expanded={aberta}
+        className={`toque-livre flex items-center gap-1 ${LINK_TOPO(ativa)}`}
+      >
+        {rotulo}
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition ${aberta ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {aberta ? (
+        <div className="absolute left-0 top-full z-40 mt-2 min-w-56 rounded-xl border border-borda bg-cartao p-1.5 shadow-lg">
+          {itens.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setAberta(false)}
+              aria-current={item === atual ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
+                item === atual ? "bg-cartao-2 font-semibold" : "text-apagado hover:bg-cartao-2 hover:text-texto"
+              }`}
+            >
+              <Icone nome={item.icone} />
+              {item.rotulo}
+            </Link>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // Barra fixa embaixo, ao alcance do polegar, como num aplicativo. Com mais de
-// cinco itens, os quatro primeiros ficam na barra e o resto abre em "Mais".
+// cinco entradas, as quatro primeiras ficam na barra e o resto abre em "Mais".
+// Uma pasta ocupa um botão só e abre a lista dela.
 const MAXIMO_NA_BARRA = 5;
 
 export function MenuInferior({ itens }: { itens: ItemMenu[] }) {
   const atual = itemAtual(itens, usePathname());
-  const [aberto, setAberto] = useState(false);
-  const cabe = itens.length <= MAXIMO_NA_BARRA;
-  const naBarra = cabe ? itens : itens.slice(0, MAXIMO_NA_BARRA - 1);
-  const resto = cabe ? [] : itens.slice(MAXIMO_NA_BARRA - 1);
-  const atualNoResto = resto.includes(atual);
+  // null = fechado; "mais" = o resto; outro texto = a pasta com esse nome.
+  const [aberto, setAberto] = useState<string | null>(null);
+  const todas = entradas(itens);
+  const cabe = todas.length <= MAXIMO_NA_BARRA;
+  const naBarra = cabe ? todas : todas.slice(0, MAXIMO_NA_BARRA - 1);
+  const resto = cabe ? [] : todas.slice(MAXIMO_NA_BARRA - 1);
+  const contem = (e: Entrada) => (e.tipo === "item" ? e.item === atual : atual ? e.itens.includes(atual) : false);
 
   const classe = (ativo: boolean) =>
     `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] ${
       ativo ? "border-power font-semibold text-texto" : "border-transparent text-apagado"
     }`;
 
+  const linkDaLista = (item: ItemMenu) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      onClick={() => setAberto(null)}
+      aria-current={item === atual ? "page" : undefined}
+      className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${
+        item === atual ? "bg-cartao-2 font-semibold" : "text-apagado"
+      }`}
+    >
+      <Icone nome={item.icone} />
+      {item.rotulo}
+    </Link>
+  );
+
+  const lista =
+    aberto === "mais"
+      ? resto.flatMap((e) =>
+          e.tipo === "item"
+            ? [linkDaLista(e.item)]
+            : [
+                <p key={`t-${e.rotulo}`} className="px-3 pb-1 pt-3 text-xs uppercase tracking-wide text-apagado">
+                  {e.rotulo}
+                </p>,
+                ...e.itens.map(linkDaLista),
+              ],
+        )
+      : (todas.find((e) => e.tipo === "pasta" && e.rotulo === aberto) as Extract<Entrada, { tipo: "pasta" }> | undefined)?.itens.map(linkDaLista);
+
   return (
     <>
-      {aberto ? (
-        <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setAberto(false)}>
+      {aberto && lista ? (
+        <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setAberto(null)}>
           <nav
             className="absolute inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] border-t border-borda bg-cartao p-2"
             onClick={(e) => e.stopPropagation()}
           >
-            {resto.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setAberto(false)}
-                aria-current={item === atual ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${
-                  item === atual ? "bg-cartao-2 font-semibold" : "text-apagado"
-                }`}
-              >
-                <Icone nome={item.icone} />
-                {item.rotulo}
-              </Link>
-            ))}
+            {lista}
           </nav>
         </div>
       ) : null}
       <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-borda bg-cartao pb-[env(safe-area-inset-bottom)] md:hidden">
-        {naBarra.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={item === atual ? "page" : undefined}
-            className={classe(item === atual)}
-          >
-            <Icone nome={item.icone} />
-            <span className="max-w-full truncate">{item.curto ?? item.rotulo}</span>
-          </Link>
-        ))}
+        {naBarra.map((e) =>
+          e.tipo === "item" ? (
+            <Link
+              key={e.item.href}
+              href={e.item.href}
+              aria-current={e.item === atual ? "page" : undefined}
+              className={classe(e.item === atual)}
+            >
+              <Icone nome={e.item.icone} />
+              <span className="max-w-full truncate">{e.item.curto ?? e.item.rotulo}</span>
+            </Link>
+          ) : (
+            <button
+              key={e.rotulo}
+              type="button"
+              onClick={() => setAberto((a) => (a === e.rotulo ? null : e.rotulo))}
+              aria-expanded={aberto === e.rotulo}
+              className={`toque-livre ${classe(contem(e) || aberto === e.rotulo)}`}
+            >
+              <Icone nome={e.icone} />
+              <span className="max-w-full truncate">{e.rotulo}</span>
+            </button>
+          ),
+        )}
         {resto.length ? (
           <button
             type="button"
-            onClick={() => setAberto((a) => !a)}
-            aria-expanded={aberto}
-            className={`toque-livre ${classe(atualNoResto || aberto)}`}
+            onClick={() => setAberto((a) => (a === "mais" ? null : "mais"))}
+            aria-expanded={aberto === "mais"}
+            className={`toque-livre ${classe(resto.some(contem) || aberto === "mais")}`}
           >
             <Icone nome="mais" />
             <span>Mais</span>
