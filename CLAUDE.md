@@ -106,7 +106,7 @@ Pedido do Ricardo: reconstruir a experiência do admin em Nível 1 (macro, 6 est
 - **CPA sobre as vendas do tráfego (Ricardo, 09/10/2026; substitui a ideia de um CAC separado):** depois de ver o CAC pronto ele decidiu: "não precisamos do CAC, quero que o CPA já seja o investimento ÷ vendas do tráfego; as vendas do orgânico vão somente somar no total". Não existe mais CAC em tela nenhuma; não recriar. Regra única em `vendasParaCpa` (`lib/numeros.ts`), usada por `calcularUrgencia`, `calcular`, a tendência e o CPA médio do estrategista: CPA = verba ÷ `compras_trafego`; sem esse número (Meta não ligado, verba digitada à mão, como no Hermano), ÷ todos os ingressos, como era antes (escolha minha para não deixar esses lançamentos sem CPA; a tela diz qual base usou, em `LinhaMetaCpa`). Meta de CPA, teto do dobro do ticket e "abaixo da meta" olham para esse CPA.
 - **De onde vêm as vendas do tráfego:** a leitura da Berry (`/transactions`) NÃO devolve a origem da venda (conferido em 317 vendas reais; as UTMs só vêm no webhook, `data.tracking`). Ele decidiu usar por enquanto as compras que o Meta atribui às campanhas e trocar quando a Berry passar a devolver as UTMs. A rotina do Meta manda `compras` em cada campanha (campo `omni_purchase` do conector; parágrafo "Regra adicional 2", colado por ele); o servidor soma as das campanhas que batem com o filtro (`somarVerba`) e grava em `fotos_metricas.compras_trafego`. As orgânicas são os ingressos menos as do tráfego. A faixa "Tráfego x orgânico" do cartão, a página do lançamento e a coluna "Do tráfego" do histórico mostram a divisão, só quando há o número. Para trocar pela Berry no futuro: preencher `compras_trafego` a partir das UTMs; coluna e telas continuam iguais.
 - Lição desta entrega: número que ele pede precisa de lugar próprio e visível no cartão e na página do lançamento. A primeira versão era uma linha pequena dentro de um bloco e ele não encontrou.
-- **Lembrar o Ricardo (ele pediu "me lembra depois"):** (1) [resolvido em 13/10: vêm da Berry, pelo produto principal] (2) tempo de tela x conversão no LPS (ver player da Berry, exportação do Zoom; YouTube demora dois dias); (3) tratar evento e pós-evento além do comparecimento; (4) botão "Gerar debriefing" na retrospectiva (depende de cada estrategista mandar o modelo); (5) exportar o histórico de métricas para planilha; e, fora de CAC e pós-evento: contagem automática do grupo pelo Zap Members, outros checkouts (Hotmart, Kiwify), melhores criativos e públicos, tarefas para design, vídeo e infra, e os playbooks que os estrategistas ficaram de mandar para detalhar os checkpoints. Lembrar quando esta entrega fechar, não a cada mensagem.
+- Os itens que o Ricardo pediu para lembrar depois da call de 09/10 (tempo de tela no LPS, pós-evento, debriefing, exportar planilha, Zap Members, Hotmart/Kiwify etc.) foram descartados por ele em 06/12/2026: não lembrar.
 
 ## Lançamento gratuito, tipo LG (Ricardo, 13/10/2026)
 - Pedido dele: além de LP e LPS, lançamentos gratuitos: "não venderemos ingressos, faremos a captação de leads de forma gratuita para um evento online"; CPL no lugar de CPA e campos de participação ao vivo e de retenção até o final do evento.
@@ -142,7 +142,7 @@ Pedido do Ricardo: reconstruir a experiência do admin em Nível 1 (macro, 6 est
 - Quem envia a mensagem é o robô dele; o site não dispara WhatsApp.
 
 ## Próximos passos (fora do v1)
-Pauta automática da call de sexta, integrações (Meta Ads por BM em modo leitura, Berry Pay preenchendo as métricas sozinha, Asana), lançamentos perpétuos, teste de aceite com os estrategistas, domínio próprio.
+Pauta automática da call de sexta, integrações, lançamentos perpétuos, domínio próprio. Teste de aceite com os estrategistas descartado pelo Ricardo (06/12/2026).
 
 ## Celular e tela inicial (Ricardo, 30/10/2026)
 - Pedido dele: todos usarem a Central pelo celular e tablet, e ela virar atalho na tela inicial, "quase como um app".
@@ -187,6 +187,14 @@ Pauta automática da call de sexta, integrações (Meta Ads por BM em modo leitu
 ## Build fora do iCloud (05/12/2026)
 - Com o iCloud sincronizando a Mesa, ler arquivos da pasta do projeto ficou lentíssimo (`next build` parado por 10 minutos, `eslint` e `tsc` idem). Solução: compilar numa cópia fora do iCloud, `~/central-power-build` (`rsync -a --exclude node_modules --exclude .next --exclude .git` da pasta do projeto para lá, `npm ci` uma vez), e rodar build, lint, tipos, testes, servidor local e `vercel deploy` de lá (a pasta `.vercel` vai junto). O código continua sendo editado e commitado na pasta da Mesa; `package.json`/`package-lock.json` alterados lá voltam para cá.
 - 05/12/2026: Next 16.4.3 → 16.4.6 (`SecurityFatalError` no build, falhas moderadas até 16.4.4). Ficou na 16.4.6, não na 16.5, para não pegar versão nova com mudanças.
+
+## Decisões de 06/12/2026 (lista do que falta)
+- Lançamentos ficam de lado por enquanto: não religar Berry nem Meta Ads dos lançamentos ativos (as chaves da Berry se perderam com o banco antigo).
+- Desligar o Power Desk é com o Haron; não é tarefa da Central.
+- Equipe de vendas: Mavi, Lais e Alicia são social sellers ("ss") e entram com papel SDR (a Central só tem SDR, closer e admin); JP e Carol são closers. Falta o e-mail de cada um.
+- Prazos das entregas e clientes antigos da parceria: na sequência. Domínio, robô de WhatsApp, financeiro e textos: depois.
+- Cópia diária do banco (escolha dele: feita por mim, não plano pago): Vercel Cron `/api/cron/backup` às 06h UTC → `exportar_banco()` (só service_role) → gzip + AES-256-GCM com `BACKUP_SEGREDO` → Vercel Blob privado `central-power-backups` (região gru1), 60 dias (`lib/backup.ts`, testado). Abrir: `scripts/abrir-copia.mjs`. Chave também em `~/.config/supabase-power/backup_segredo`. O repositório do GitHub é PÚBLICO: nunca guardar cópia lá. O `vercel blob create-store` sobrescreveu o `.env.local` da pasta de build com só as variáveis públicas; se rodar comando do Vercel que faz "pull", restaurar o `.env.local` a partir da pasta da Mesa.
+- A rotina `backup` grava em `rotinas`, mas fica fora do alarme de 16 horas (`ROTINAS` em `lib/avisos.ts` só tem as de lançamento).
 
 ## Estado do projeto
 - Repositório `aprodutorapower-spec/central-power`, projeto Vercel `central-power`, Supabase `dzaeccfznajlfdbyiful` (desde 03/11/2026).

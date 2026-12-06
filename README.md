@@ -242,14 +242,17 @@ O que é contado: as vendas **pagas** do produto do ingresso desde o início das
 
 ## Próximos passos
 
-1. **Decidir como o Ricardo será avisado e como os estrategistas serão cobrados** (Telegram, e-mail, WhatsApp, cobrança automática pelo sistema ou apenas o painel). Adiado pelo Ricardo em 06/10/2026, para depois dos ajustes no sistema.
-2. Pauta automática da call de sexta.
-3. Integrações: Meta Ads trazendo a verba investida (com token de leitura da BM), Asana.
-4. Lançamentos perpétuos.
-5. Teste de aceite com os estrategistas.
-6. Domínio próprio. Agora também destrava a Google Agenda (Ricardo, 06/12/2026: "segue no modo teste por enquanto, anota o domínio"): com o domínio apontado para a Vercel, autorizar no Branding do Google Cloud (projeto `central-power-516916`), preencher página inicial, `/privacidade` e `/termos`, clicar em Publicar app e trocar o endereço de retorno do cliente OAuth e da rotina `chamar_rotina_google`. Até lá, só conecta quem está em Usuários de teste e a conexão cai a cada 7 dias.
-7. Entrega das parcerias: trazer os clientes antigos (vendidos antes da Central) para a tela Clientes de parceria. Ricardo (06/12/2026): "depois pensamos nesses retroativos". Também: avisar o estrategista do cliente novo pelo robô de WhatsApp, se ele quiser.
-8. Melhorias de tela que ficaram para depois (lista completa em `docs/auditoria-ux.md`): separar experts desativados e lançamentos encerrados das listas, confirmação ao encerrar lançamento ou desconectar a Berry, busca, textos de apoio maiores nas telas antigas, datas sem o ano quando for o ano atual.
+Decisões do Ricardo em 06/12/2026: os lançamentos ficam de lado por enquanto (sem religar Berry e Meta Ads); desligar o Power Desk é com o Haron.
+
+1. **Equipe de vendas:** cadastrar Mavi, Lais e Alicia (social sellers, entram como SDR) e JP e Carol (closers). Falta o e-mail de cada um.
+2. **Google Agenda das closers:** pedir a JP e Carol o e-mail Google da agenda que usam e colocar em Google Cloud → Público-alvo → Usuários de teste; depois cada uma conecta em "Meus horários".
+3. **Testes da agenda e da Google Agenda** (etapas C e D).
+4. **Entrega das parcerias, na sequência:** prazos de cada entrega e os clientes antigos (vendidos antes da Central).
+5. Para depois: domínio próprio (também tira a Google Agenda do modo Teste: autorizar no Branding do projeto `central-power-516916`, preencher página inicial, `/privacidade` e `/termos`, Publicar app e trocar o endereço de retorno); avisos e cobrança pelo robô de WhatsApp; financeiro, biblioteca de textos e política de comissão.
+
+## Cópia diária do banco
+
+Todo dia às 3h de Brasília a Vercel chama `/api/cron/backup` (agendada no `vercel.json`): a função `exportar_banco()` lê todas as tabelas e os logins, a cópia é compactada, criptografada com `BACKUP_SEGREDO` e guardada no Vercel Blob privado `central-power-backups` (fora do Supabase, de propósito). Ficam 60 dias. A chave tem cópia em `~/.config/supabase-power/backup_segredo`: sem ela a cópia não abre. Para abrir uma cópia: `node --env-file=.env.local scripts/abrir-copia.mjs [AAAA-MM-DD]` na pasta de build; sai um JSON com uma lista por tabela, para restaurar num projeto novo depois de rodar as migrations.
 
 ## Para quem for mexer no código
 
