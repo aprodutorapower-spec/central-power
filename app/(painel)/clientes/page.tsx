@@ -10,7 +10,7 @@ import {
 } from "@/lib/entregas";
 import { obterSessao } from "@/lib/sessao";
 import { FaixaDeAvisos } from "./avisos";
-import { avisosNaoLidos, CAMPOS_CLIENTE, estrategistasAtivos, type ClienteLido } from "./dados";
+import { avisosNaoLidos, CAMPOS_CLIENTE, estrategistasAtivos, nomeDoCliente, type ClienteLido } from "./dados";
 
 // Lista dos clientes de parceria. Estrategista vê os dele; admin vê todos e
 // filtra por estrategista. Uma linha por cliente, todas iguais.
@@ -39,7 +39,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const todos = ordenarClientes(
     ((data ?? []) as unknown as ClienteLido[]).map((c) => ({
       ...c,
-      nome: c.leads?.nome ?? "Cliente",
+      nome: nomeDoCliente(c),
       resumo: resumirEntregas(c.parceria_entregas ?? [], hoje),
     })),
   );
@@ -58,9 +58,14 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-2xl font-semibold">{admin ? "Clientes de parceria" : "Meus clientes"}</h1>
         {admin ? (
-          <Link href="/clientes/modelo" className="text-sm text-apagado hover:text-texto">
-            Entregas padrão →
-          </Link>
+          <span className="flex flex-wrap gap-4 text-sm">
+            <Link href="/clientes/antigo" className="text-apagado hover:text-texto">
+              + Adicionar cliente antigo
+            </Link>
+            <Link href="/clientes/modelo" className="text-apagado hover:text-texto">
+              Entregas padrão →
+            </Link>
+          </span>
         ) : null}
       </div>
       <p className="mt-1 text-sm text-apagado">

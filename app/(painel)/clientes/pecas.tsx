@@ -4,7 +4,11 @@ import { useActionState, useState, useTransition } from "react";
 import { BotaoEnviar } from "@/app/botao-enviar";
 import { NOME_STATUS_ENTREGA, STATUS_ENTREGA, type StatusEntrega } from "@/lib/entregas";
 import {
+  adicionarClienteAntigo,
   apagarCall,
+  invalidarIndicacao,
+  marcarConcluida,
+  registrarIndicacao,
   marcarAvisosLidos,
   mudarEntrega,
   mudarStatusParceria,
@@ -345,5 +349,143 @@ export function TirarModelo({ id, titulo }: { id: string; titulo: string }) {
     >
       Tirar do modelo
     </button>
+  );
+}
+
+export function NovaIndicacao({ parceria }: { parceria: string }) {
+  const [r, acao] = useActionState(registrarIndicacao, VAZIO);
+  return (
+    <form action={acao} className="grid gap-2 sm:grid-cols-2">
+      <input type="hidden" name="parceria" value={parceria} />
+      <label className="text-sm">
+        <span className="text-apagado">Nome da pessoa indicada</span>
+        <input name="nome" required maxLength={120} className={`${CAMPO} mt-1`} />
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">WhatsApp</span>
+        <input name="whatsapp" required maxLength={30} inputMode="tel" className={`${CAMPO} mt-1`} />
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">Profissão</span>
+        <input name="profissao" maxLength={80} placeholder="Ex.: dentista" className={`${CAMPO} mt-1`} />
+      </label>
+      <fieldset className="text-sm">
+        <legend className="text-apagado">É profissional liberal?</legend>
+        <div className="mt-2 flex gap-4">
+          <label className="flex items-center gap-2">
+            <input type="radio" name="liberal" value="sim" required /> Sim
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="liberal" value="nao" /> Não
+          </label>
+        </div>
+      </fieldset>
+      <div className="sm:col-span-2">
+        <BotaoEnviar className="rounded-lg bg-power px-4 py-2 text-sm font-semibold hover:brightness-125">
+          Registrar indicação
+        </BotaoEnviar>
+        <Retorno r={r} />
+      </div>
+    </form>
+  );
+}
+
+export function InvalidarIndicacao({ parceria, lead, invalida }: { parceria: string; lead: string; invalida: boolean }) {
+  const [indo, ir] = useTransition();
+  const [r, setR] = useState<Resultado>(VAZIO);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={indo}
+        onClick={() => ir(async () => setR(await invalidarIndicacao(parceria, lead, !invalida)))}
+        className="text-xs text-apagado hover:text-power-claro"
+      >
+        {invalida ? "Voltar para a conta" : "Tirar da conta"}
+      </button>
+      {r.erro ? <Retorno r={r} /> : null}
+    </>
+  );
+}
+
+export function MarcarConcluida({ parceria, concluida, compacto = false }: { parceria: string; concluida: boolean; compacto?: boolean }) {
+  const [indo, ir] = useTransition();
+  const [r, setR] = useState<Resultado>(VAZIO);
+  return (
+    <span className="inline-flex flex-col">
+      <button
+        type="button"
+        disabled={indo}
+        onClick={() => {
+          if (concluida && !confirm("Desfazer a conclusão da implementação?")) return;
+          ir(async () => setR(await marcarConcluida(parceria, !concluida)));
+        }}
+        className={
+          concluida
+            ? "text-sm text-apagado hover:text-power-claro"
+            : `rounded-lg bg-power font-semibold hover:brightness-125 disabled:opacity-50 ${compacto ? "px-3 py-1 text-xs" : "px-3 py-1.5 text-sm"}`
+        }
+      >
+        {concluida ? "Desfazer conclusão" : indo ? "Marcando…" : "Marcar concluído"}
+      </button>
+      {r.erro ? <Retorno r={r} /> : null}
+    </span>
+  );
+}
+
+export function FormClienteAntigo({
+  estrategistas,
+  entregas,
+  hoje,
+}: {
+  estrategistas: { id: string; nome: string }[];
+  entregas: { id: string; titulo: string }[];
+  hoje: string;
+}) {
+  const [r, acao] = useActionState(adicionarClienteAntigo, VAZIO);
+  return (
+    <form action={acao} className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm">
+          <span className="text-apagado">Nome do cliente</span>
+          <input name="nome" required maxLength={120} className={`${CAMPO} mt-1`} />
+        </label>
+        <label className="text-sm">
+          <span className="text-apagado">WhatsApp</span>
+          <input name="whatsapp" maxLength={30} inputMode="tel" className={`${CAMPO} mt-1`} />
+        </label>
+        <label className="text-sm">
+          <span className="text-apagado">Data da compra</span>
+          <input type="date" name="inicio" required max={hoje} className={`${CAMPO} mt-1`} />
+        </label>
+        <label className="text-sm">
+          <span className="text-apagado">Estrategista que cuida</span>
+          <select name="estrategista" required defaultValue="" className={`${CAMPO} mt-1`}>
+            <option value="" disabled>
+              Escolha…
+            </option>
+            {estrategistas.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <fieldset className="text-sm">
+        <legend className="text-apagado">Entregas que já foram feitas</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {entregas.map((e) => (
+            <label key={e.id} className="flex items-center gap-2">
+              <input type="checkbox" name="feitas" value={e.id} /> {e.titulo}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <BotaoEnviar className="rounded-lg bg-power px-4 py-2 text-sm font-semibold hover:brightness-125">
+        Adicionar cliente
+      </BotaoEnviar>
+      <Retorno r={r} />
+    </form>
   );
 }

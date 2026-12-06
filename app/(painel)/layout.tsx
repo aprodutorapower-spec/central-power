@@ -85,6 +85,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
+        { href: "/acompanhamento", rotulo: "Acompanhamento da entrega", curto: "Entrega", icone: "modelos" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
         { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const, grupo: GESTAO },

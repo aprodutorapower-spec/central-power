@@ -61,6 +61,7 @@ async function criarPessoa(apelido, papel) {
 
 async function limpar() {
   await servico.from("experts").delete().like("nome", `${MARCA}%`);
+  await servico.from("parcerias").delete().like("cliente_nome", `${MARCA}%`);
   const { data: daMarca } = await servico.from("perfis").select("id").like("nome", `${MARCA}%`);
   const ids = (daMarca ?? []).map((p) => p.id);
   if (ids.length) {
@@ -939,24 +940,33 @@ async function testarAgenda() {
   confere("banco recusa call com closer ausente", codigo(comAusente).includes("CLOSER_AUSENTE"));
   const { error: remanejouCloser } = await c1.cliente.rpc("remanejar_calls", { p_closer: c1.perfilId });
   confere("closer não remaneja", codigo(remanejouCloser).includes("SEM_PERMISSAO"));
-  const { data: r1 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c1.perfilId });
-  const { data: foram } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
-  // Primeira call: empate (0 calls), vai pela ordem alfabética (CLOSER2).
-  // Segunda: a CLOSER2 já tem 1, então vai para quem tem menos (o coringa).
-  confere(
-    "remanejar reparte as calls pela closer presente com menos calls no dia",
-    r1?.movidas === 2 &&
-      foram?.filter((l) => l.closer_id === c2.perfilId).length === 1 &&
-      foram?.filter((l) => l.closer_id === coringa.perfilId).length === 1,
-  );
-  await gestor.cliente.rpc("registrar_ausencia", { p_closer: c2.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
-  const { data: r2 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c2.perfilId });
-  const { data: noCoringa } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
-  confere("admin que atende calls recebe call remanejada", r2?.movidas === 1 && noCoringa?.every((l) => l.closer_id === coringa.perfilId));
-  await gestor.cliente.rpc("registrar_ausencia", { p_closer: coringa.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
-  const { data: r3 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: coringa.perfilId });
-  const { data: voltaram } = await servico.from("leads").select("status").eq("sdr_id", sdr1.perfilId);
-  confere("sem closer livre, a call volta para a SDR remarcar", r3?.devolvidas === 2 && voltaram?.every((l) => l.status === "remarcar"));
+  // Remanejar entrega calls a qualquer closer presente. Com closer de verdade
+  // ativo, as calls de teste cairiam para ela: aí o teste não roda aqui.
+  const { data: reais } = await servico.from("perfis").select("id").eq("ativo", true)
+    .not("nome", "like", `${MARCA}%`).or("papel.eq.closer,and(papel.eq.admin,atende_calls.eq.true)");
+  if (reais?.length) {
+    console.log(`pulei  remanejar: há ${reais.length} closer(s) real(is) ativo(s); testar com rollback no banco`);
+  } else {
+    const { data: r1 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c1.perfilId });
+    const { data: foram } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
+    // Primeira call: empate (0 calls), vai pela ordem alfabética (CLOSER2).
+    // Segunda: a CLOSER2 já tem 1, então vai para quem tem menos (o coringa).
+    confere(
+      "remanejar reparte as calls pela closer presente com menos calls no dia",
+      r1?.movidas === 2 &&
+        foram?.filter((l) => l.closer_id === c2.perfilId).length === 1 &&
+        foram?.filter((l) => l.closer_id === coringa.perfilId).length === 1,
+    );
+    await gestor.cliente.rpc("registrar_ausencia", { p_closer: c2.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
+    const { data: r2 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: c2.perfilId });
+    const { data: noCoringa } = await servico.from("leads").select("closer_id").eq("sdr_id", sdr1.perfilId);
+    confere("admin que atende calls recebe call remanejada", r2?.movidas === 1 && noCoringa?.every((l) => l.closer_id === coringa.perfilId));
+    await gestor.cliente.rpc("registrar_ausencia", { p_closer: coringa.perfilId, p_de: as("00:00"), p_ate: as("23:59"), p_motivo: "" });
+    const { data: r3 } = await gestor.cliente.rpc("remanejar_calls", { p_closer: coringa.perfilId });
+    const { data: voltaram } = await servico.from("leads").select("status").eq("sdr_id", sdr1.perfilId);
+    confere("sem closer livre, a call volta para a SDR remarcar", r3?.devolvidas === 2 && voltaram?.every((l) => l.status === "remarcar"));
+
+  }
 
   const { data: equipe } = await sdr1.cliente.rpc("equipe_vendas");
   confere(
@@ -1211,6 +1221,50 @@ async function testarParcerias() {
 
   const { data: pessoas } = await sdr.cliente.rpc("pessoas_da_parceria", { p_parceria: parceria });
   confere("SDR não lê as pessoas da parceria", !pessoas?.length);
+
+  // Acompanhamento da entrega. A indicação nasce direto no banco (a função
+  // escolheria uma SDR real); a função é testada à parte, com rollback.
+  const { data: ind } = await servico.from("leads").insert({
+    nome: `${MARCA} indicado`, whatsapp: "2", origem: "indicacao", sdr_id: sdr.perfilId, sdr_origem_id: sdr.perfilId,
+    status: "aceitou", parceria_indicou_id: parceria, profissional_liberal: true,
+  }).select("id").single();
+  const { data: indDono } = await est2.cliente.from("leads").select("id").eq("id", ind.id);
+  confere("estrategista vê a indicação do próprio cliente", indDono?.length === 1);
+  const { data: indAlheia } = await est1.cliente.from("leads").select("id").eq("id", ind.id);
+  confere("outro estrategista não vê a indicação", !indAlheia?.length);
+  const { error: indAlheiaReg } = await est1.cliente.rpc("registrar_indicacao", { p_parceria: parceria, p_nome: "x", p_whatsapp: "1", p_profissao: "", p_liberal: true });
+  confere("outro estrategista não registra indicação no cliente alheio", Boolean(indAlheiaReg));
+  const { error: closerReg } = await closer.cliente.rpc("registrar_indicacao", { p_parceria: parceria, p_nome: "x", p_whatsapp: "1", p_profissao: "", p_liberal: true });
+  confere("closer não registra indicação", Boolean(closerReg));
+  const { error: estInvalida } = await est2.cliente.rpc("invalidar_indicacao", { p_lead: ind.id, p_invalida: true });
+  const { error: admInvalida } = await gestor.cliente.rpc("invalidar_indicacao", { p_lead: ind.id, p_invalida: true });
+  const { data: invalidada } = await servico.from("leads").select("indicacao_invalida").eq("id", ind.id).single();
+  confere("só o admin tira a indicação da conta", Boolean(estInvalida) && !admInvalida && invalidada?.indicacao_invalida === true);
+
+  const { error: estConclui } = await est2.cliente.rpc("marcar_parceria_concluida", { p_parceria: parceria, p_concluida: true });
+  const { error: admConclui } = await gestor.cliente.rpc("marcar_parceria_concluida", { p_parceria: parceria, p_concluida: true });
+  const { data: concluida } = await servico.from("parcerias").select("concluida_em, nps_token").eq("id", parceria).single();
+  confere("só o admin marca a implementação concluída", Boolean(estConclui) && !admConclui && Boolean(concluida?.concluida_em));
+
+  for (const [quem, cliente] of [["sem login", anonimo], ["estrategista", est2.cliente], ["admin", gestor.cliente]]) {
+    const { error } = await cliente.rpc("responder_nps", { p_token: concluida.nps_token, p_nota: 10, p_comentario: "" });
+    confere(`${quem} não responde o NPS direto no banco`, Boolean(error));
+  }
+  const { data: resp1 } = await servico.rpc("responder_nps", { p_token: concluida.nps_token, p_nota: 9, p_comentario: "ok" });
+  const { data: resp2 } = await servico.rpc("responder_nps", { p_token: concluida.nps_token, p_nota: 2, p_comentario: "" });
+  const { data: nps } = await servico.from("parcerias").select("nps_nota").eq("id", parceria).single();
+  confere("NPS aceita uma resposta só", resp1 === true && resp2 === false && nps?.nps_nota === 9);
+
+  const { data: modelos } = await servico.from("entrega_modelos").select("id").eq("ativo", true).order("ordem").limit(2);
+  const { error: estAntigo } = await est2.cliente.rpc("adicionar_cliente_antigo", { p_nome: `${MARCA} antigo`, p_whatsapp: "", p_inicio: "2026-10-01", p_estrategista: est2.perfilId, p_feitas: [] });
+  confere("estrategista não adiciona cliente antigo", Boolean(estAntigo));
+  const { data: antigo, error: admAntigo } = await gestor.cliente.rpc("adicionar_cliente_antigo", {
+    p_nome: `${MARCA} antigo`, p_whatsapp: "3", p_inicio: "2026-10-01", p_estrategista: est2.perfilId, p_feitas: modelos.map((m) => m.id),
+  });
+  const { data: entAntigo } = await servico.from("parceria_entregas").select("status").eq("parceria_id", antigo ?? "");
+  const { data: antigoVisto } = await est2.cliente.from("parcerias").select("id, cliente_nome").eq("id", antigo ?? "");
+  confere("admin adiciona cliente antigo com entregas já feitas", !admAntigo && entAntigo?.filter((e) => e.status === "feito").length === 2 && antigoVisto?.length === 1);
+  await servico.from("parcerias").delete().eq("id", antigo ?? "");
 }
 
 try {

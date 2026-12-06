@@ -1,5 +1,8 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { fimDoPrazo, PRAZO_DIAS } from "@/lib/acompanhamento";
+import { diasEntre } from "@/lib/datas";
 import { formatarData, hoje as hojeSP } from "@/lib/datas";
 import {
   NOME_STATUS_ENTREGA,
@@ -18,10 +21,14 @@ import {
   reais,
   textoDoEvento,
 } from "@/lib/vendas";
-import { CAMPOS_CLIENTE, estrategistasAtivos, type ClienteLido } from "../dados";
+import { BotaoCopiar } from "../../interacoes";
+import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, estrategistasAtivos, nomeDoCliente, type ClienteLido, type IndicacaoLida } from "../dados";
 import {
   Anotacoes,
   ApagarCall,
+  InvalidarIndicacao,
+  MarcarConcluida,
+  NovaIndicacao,
   LinhaEntrega,
   NovaCall,
   StatusDaParceria,
@@ -75,15 +82,23 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   // Abrir a ficha marca como lidos os avisos desse cliente.
   await supabase.rpc("marcar_notificacoes_lidas", { p_parceria: id });
 
-  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas] =
+  const lead_id = cliente.lead_id ?? "00000000-0000-0000-0000-000000000000";
+  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos] =
     await Promise.all([
-      supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", cliente.lead_id).maybeSingle(),
+      supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", lead_id).maybeSingle(),
       supabase.rpc("pessoas_da_parceria", { p_parceria: id }),
       supabase.from("parceria_calls").select("id, dia, estrategista_id, assunto").eq("parceria_id", id).order("dia", { ascending: false }),
-      supabase.from("lead_eventos").select("id, quem, tipo, de_status, para_status, detalhe, criado_em").eq("lead_id", cliente.lead_id),
+      supabase.from("lead_eventos").select("id, quem, tipo, de_status, para_status, detalhe, criado_em").eq("lead_id", lead_id),
       supabase.from("parceria_eventos").select("id, quem, tipo, detalhe, criado_em").eq("parceria_id", id),
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
+      supabase.from("leads").select(CAMPOS_INDICACAO).eq("parceria_indicou_id", id).order("criado_em"),
+      headers(),
     ]);
+  const indicacoes = (indicacoesBrutas ?? []) as IndicacaoLida[];
+  const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host") ?? "central-power.vercel.app";
+  const linkNps = `${host.startsWith("localhost") ? "http" : "https"}://${host}/nps/${cliente.nps_token}`;
+  const fim = fimDoPrazo(cliente.inicio);
+  const faltam = diasEntre(hoje, fim);
   const lead = leadBruto as LeadFicha | null;
   const gente = (pessoas ?? []) as { id: string; nome: string; papel: string; ativo: boolean }[];
   const nomes: Record<string, string> = Object.fromEntries(gente.map((p) => [p.id, p.nome]));
@@ -93,7 +108,8 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   const resumo = resumirEntregas(entregas, hoje);
   const ativa = cliente.status === "ativa";
   const podeMexer = ativa;
-  const nome = lead?.nome ?? cliente.leads?.nome ?? "Cliente";
+  const nome = lead?.nome ?? nomeDoCliente(cliente);
+  const todasFeitas = resumo.total > 0 && resumo.feitas === resumo.total;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -105,6 +121,18 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
         Venda em {formatarData(cliente.inicio)} ·{" "}
         {cliente.estrategista_id ? `Estrategista: ${nomes[cliente.estrategista_id] ?? "—"}` : "Sem estrategista"} ·{" "}
         <span className={ativa ? "" : "text-power-claro"}>{NOME_STATUS_PARCERIA[cliente.status]}</span>
+        {cliente.antigo ? " · Cliente antigo" : ""}
+      </p>
+      <p className="mt-1 text-sm">
+        <span className="text-apagado">Prazo de {PRAZO_DIAS} dias: </span>
+        {formatarData(fim)}
+        {cliente.concluida_em ? (
+          <span className="text-ok"> · Implementação concluída em {formatarData(cliente.concluida_em.slice(0, 10))}</span>
+        ) : (
+          <span className={faltam < 0 ? "text-power-claro" : faltam <= 15 ? "text-atencao" : "text-apagado"}>
+            {" "}· {faltam < 0 ? `passou há ${-faltam} dia${faltam === -1 ? "" : "s"}` : faltam === 0 ? "vence hoje" : `faltam ${faltam} dias`}
+          </span>
+        )}
       </p>
       {cliente.status === "cancelada" ? (
         <p className="mt-3 rounded-xl border border-power p-3 text-sm">
@@ -119,7 +147,10 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             <span className="text-apagado">Quem cuida:</span>
             <TrocarEstrategista parceria={id} atual={cliente.estrategista_id} estrategistas={ativos} />
           </div>
-          {cliente.status !== "cancelada" ? <StatusDaParceria parceria={id} status={cliente.status} /> : null}
+          <div className="flex flex-wrap items-center gap-4">
+            <MarcarConcluida parceria={id} concluida={Boolean(cliente.concluida_em)} />
+            {cliente.status !== "cancelada" ? <StatusDaParceria parceria={id} status={cliente.status} /> : null}
+          </div>
         </div>
       ) : null}
 
@@ -228,6 +259,72 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
           </section>
 
           <section>
+            <h2 className="text-lg font-semibold">Indicações</h2>
+            <p className="mt-1 text-sm text-apagado">
+              Peça indicações ao cliente (em geral na reunião de Planejamento do ano). Cada indicação vai para a fila das
+              SDRs agendarem a call. Conta para a meta quando é profissional liberal e a call foi agendada.
+            </p>
+            {indicacoes.length ? (
+              <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+                {indicacoes.map((i) => {
+                  const conta = i.profissional_liberal && !i.indicacao_invalida && i.agendado_em;
+                  return (
+                    <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5">
+                      <span className={i.indicacao_invalida ? "text-apagado line-through" : ""}>
+                        {i.nome} · {i.whatsapp}
+                        {i.profissao ? <span className="text-apagado"> · {i.profissao}</span> : null}
+                        <span className="block text-xs text-apagado">
+                          {i.profissional_liberal ? "Profissional liberal" : "Não é profissional liberal"} ·{" "}
+                          {i.agendado_em ? `call agendada em ${formatarData(i.agendado_em.slice(0, 10))}` : "aguardando a SDR agendar"}
+                          {i.indicacao_invalida ? " · tirada da conta pelo admin" : ""}
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-3">
+                        {conta ? <span className="text-xs text-ok">Conta para a meta</span> : null}
+                        {admin ? <InvalidarIndicacao parceria={id} lead={i.id} invalida={i.indicacao_invalida} /> : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-apagado">Nenhuma indicação registrada.</p>
+            )}
+            {podeMexer ? (
+              <div className="mt-4 rounded-xl border border-borda bg-cartao p-4">
+                <NovaIndicacao parceria={id} />
+              </div>
+            ) : null}
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold">Pesquisa de satisfação (NPS)</h2>
+            {cliente.nps_respondido_em ? (
+              <div className="mt-3 rounded-xl border border-borda bg-cartao p-4 text-sm">
+                <p>
+                  Nota <span className={`text-xl font-semibold ${(cliente.nps_nota ?? 0) >= 8 ? "text-ok" : "text-power-claro"}`}>{cliente.nps_nota}</span>
+                  <span className="text-apagado"> · respondida em {formatarData(cliente.nps_respondido_em.slice(0, 10))}</span>
+                </p>
+                {cliente.nps_comentario ? <p className="mt-2 whitespace-pre-line text-apagado">“{cliente.nps_comentario}”</p> : null}
+              </div>
+            ) : todasFeitas || admin ? (
+              <div className="mt-3 space-y-2 rounded-xl border border-borda bg-cartao p-4 text-sm">
+                <p>
+                  Mande este link ao cliente pelo WhatsApp. É uma pergunta só; a resposta aparece aqui. Ele precisa
+                  responder, mesmo que a nota seja baixa: quem não responde conta contra a meta.
+                </p>
+                <p className="break-all text-apagado">{linkNps}</p>
+                <BotaoCopiar texto={linkNps} className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
+                  Copiar o link
+                </BotaoCopiar>
+                {!todasFeitas ? <p className="text-xs text-apagado">O estrategista vê este link quando todas as entregas estiverem feitas.</p> : null}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-apagado">O link da pesquisa aparece aqui quando todas as entregas estiverem feitas.</p>
+            )}
+          </section>
+
+          <section>
             <h2 className="text-lg font-semibold">Anotações sobre o cliente</h2>
             <div className="mt-3">
               <Anotacoes parceria={id} texto={cliente.observacao} podeMexer={podeMexer} />
@@ -236,7 +333,26 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
         </div>
       ) : null}
 
-      {aba === "venda" ? <AbaVenda lead={lead} nomes={nomes} /> : null}
+      {aba === "venda" ? (
+        cliente.antigo ? (
+          <div className="mt-6 space-y-8">
+            <Bloco titulo="Cliente antigo">
+              <Linha rotulo="WhatsApp">
+                {cliente.cliente_whatsapp ? (
+                  <a href={linkDoWhatsapp(cliente.cliente_whatsapp)} target="_blank" rel="noreferrer" className="underline decoration-power underline-offset-4">
+                    {cliente.cliente_whatsapp}
+                  </a>
+                ) : (
+                  "—"
+                )}
+              </Linha>
+              <Linha rotulo="Venda">{formatarData(cliente.inicio)}, antes da Central. Os dados da negociação não estão aqui.</Linha>
+            </Bloco>
+          </div>
+        ) : (
+          <AbaVenda lead={lead} nomes={nomes} />
+        )
+      ) : null}
 
       {aba === "historico" ? (
         <Historico
@@ -377,6 +493,14 @@ function textoDaParceria(e: EventoParceria, nomes: Record<string, string>) {
       return "Venda desfeita no CRM: parceria cancelada";
     case "reaberta":
       return "Venda registrada de novo: parceria reaberta";
+    case "indicacao":
+      return `Indicação registrada: ${String(d.nome ?? "")}`;
+    case "concluida":
+      return "Implementação marcada como concluída";
+    case "conclusao_desfeita":
+      return "Conclusão da implementação desfeita";
+    case "antigo":
+      return `Cliente antigo adicionado para ${nome(d.estrategista_id)}`;
     default:
       return e.tipo;
   }

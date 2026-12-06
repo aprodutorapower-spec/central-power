@@ -38,12 +38,14 @@ export async function proxy(request: NextRequest) {
   // O link de acesso precisa abrir para quem ainda não está logado.
   // A rotina automática (/api/cron) não tem login: ela se protege com o
   // próprio segredo.
+  // A pesquisa de satisfação (/nps/<token>) é aberta pelo cliente, sem login.
   // Privacidade e termos são públicas porque o Google exige para a conexão
   // com a Google Agenda.
   const publico =
     naTelaDeLogin ||
     caminho.startsWith("/auth") ||
     caminho.startsWith("/api/cron") ||
+    caminho.startsWith("/nps/") ||
     caminho === "/privacidade" ||
     caminho === "/termos";
 

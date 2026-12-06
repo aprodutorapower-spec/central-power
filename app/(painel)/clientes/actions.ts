@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro } from "@/lib/vendas";
 import type { StatusEntrega } from "@/lib/entregas";
@@ -139,4 +140,60 @@ export async function tirarModelo(id: string) {
   // Desativa em vez de apagar: quem já recebeu a entrega continua com ela.
   await sessao.supabase.from("entrega_modelos").update({ ativo: false }).eq("id", id);
   revalidatePath("/clientes/modelo");
+}
+
+// Indicação registrada na ficha: vira lead da SDR (origem Indicação).
+export async function registrarIndicacao(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const parceria = String(f.get("parceria"));
+  const liberal = f.get("liberal");
+  if (liberal !== "sim" && liberal !== "nao") return { erro: "Diga se a pessoa é profissional liberal." };
+  const { error } = await sessao.supabase.rpc("registrar_indicacao", {
+    p_parceria: parceria,
+    p_nome: String(f.get("nome") ?? ""),
+    p_whatsapp: String(f.get("whatsapp") ?? ""),
+    p_profissao: String(f.get("profissao") ?? ""),
+    p_liberal: liberal === "sim",
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  revalidatePath("/acompanhamento");
+  return { ok: "Indicação registrada. Ela já está na fila das SDRs para agendar a call." };
+}
+
+export async function invalidarIndicacao(parceria: string, lead: string, invalida: boolean): Promise<Resultado> {
+  const sessao = await obterSessao();
+  if (sessao.perfil?.papel !== "admin") return { erro: "Só o admin tira uma indicação da conta." };
+  const { error } = await sessao.supabase.rpc("invalidar_indicacao", { p_lead: lead, p_invalida: invalida });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  revalidatePath("/acompanhamento");
+  return { ok: invalida ? "Indicação tirada da conta." : "Indicação voltou para a conta." };
+}
+
+export async function marcarConcluida(parceria: string, concluida: boolean): Promise<Resultado> {
+  const sessao = await obterSessao();
+  if (sessao.perfil?.papel !== "admin") return { erro: "Só o admin marca a implementação como concluída." };
+  const { error } = await sessao.supabase.rpc("marcar_parceria_concluida", { p_parceria: parceria, p_concluida: concluida });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  revalidatePath("/acompanhamento");
+  return { ok: concluida ? "Marcado como concluído." : "Conclusão desfeita." };
+}
+
+export async function adicionarClienteAntigo(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await obterSessao();
+  if (sessao.perfil?.papel !== "admin") return { erro: "Só o admin adiciona cliente antigo." };
+  const { data, error } = await sessao.supabase.rpc("adicionar_cliente_antigo", {
+    p_nome: String(f.get("nome") ?? ""),
+    p_whatsapp: String(f.get("whatsapp") ?? ""),
+    p_inicio: String(f.get("inicio") ?? "") || null,
+    p_estrategista: String(f.get("estrategista") ?? "") || null,
+    p_feitas: f.getAll("feitas").map(String),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/clientes");
+  revalidatePath("/acompanhamento");
+  redirect(`/clientes/${data}`);
 }

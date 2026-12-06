@@ -273,6 +273,9 @@ const ERROS: Record<string, string> = {
   ASSUNTO: "Escreva o assunto da call.",
   DIA: "Escolha o dia.",
   STATUS: "Situação inválida.",
+  LIBERAL: "Diga se a pessoa é profissional liberal.",
+  SEM_SDR: "Não há SDR ativa para receber a indicação. Cadastre uma em Equipe de vendas.",
+  NOTA: "Escolha uma nota de 0 a 10.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {
