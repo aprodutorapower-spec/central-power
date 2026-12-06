@@ -28,8 +28,9 @@ export type Entrega = {
   status: StatusEntrega;
 };
 
-// Situação de uma entrega no dia. "Vence logo" = até 3 dias.
-export const DIAS_VENCE_LOGO = 3;
+// Situação de uma entrega no dia, pelo semáforo do playbook: amarelo quando
+// faltam 7 dias ou menos, vermelho quando venceu.
+export const DIAS_VENCE_LOGO = 7;
 export type Situacao = "feita" | "atrasada" | "vence_hoje" | "vence_logo" | "no_prazo" | "sem_prazo";
 
 export function situacaoDaEntrega(e: Pick<Entrega, "prazo" | "status">, hoje: string): Situacao {

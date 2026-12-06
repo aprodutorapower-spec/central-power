@@ -199,6 +199,15 @@ Pauta automática da call de sexta, integrações, lançamentos perpétuos, dom�
 - Testes: indicação pela função cairia para a SDR real; nos testes ela nasce direto no banco com SDR fictícia, e a função é testada com rollback. O teste de "remanejar" do `isolamento.mjs` pula quando há closer real ativo (JP; o Haron está com "atende calls").
 - O repositório do GitHub é PÚBLICO: nunca escrever e-mail, telefone ou nome completo de pessoa real em arquivo do projeto.
 
+## Playbook de entrega padrão v1 (Ricardo, 06/12/2026; migration `20261213000001`)
+- Fonte: "[PARCERIAS] Playbook de entrega padrão" no Drive dele (id `1Qj4s2sU1ZOcfY_anOz8pNNmAvsNt8Z7w`). "Esse será o playbook das entregas; talvez a gente ajuste algo depois." Se ele mandar versão nova, reler e ajustar `entrega_modelos` e `passo_modelos`.
+- Prazos: D0 = dia em que a closer registra a venda; dias corridos. Meta interna D75 (última entrega aprovada), contrato D90, folga de 15 dias. Entregas padrão com prazo 14, 21, 28, 40, 42, 56 e 72 e o "pronto quando" de cada uma; entrega 4 passou a se chamar "Página de vendas na bio" (nome do playbook). Entrega concluída = aprovada por escrito no grupo.
+- Titular e apoio: cada cliente tem um titular (escolhido sozinho na venda) e um apoio (o admin escolhe na ficha; `definir_apoio`, avisa o apoio). O apoio vê e mexe no cliente como o titular (`_pode_ver_parceria`, `_parceria_minha` e as políticas de `parcerias` e `leads` aceitam os dois); a carga para escolher o titular conta só titular.
+- Linha do tempo: `passo_modelos` (26 passos do playbook: rotina, 8 calls C1 a C8 e gates D7, D28, D45, D60, D75) é copiada para `parceria_passos` por gatilho em toda parceria nova (venda ou cliente antigo). Ainda sem tela para editar o modelo: mudança é por migration. Aba "Linha do tempo" da ficha também tem o objetivo do expert e as tentativas de contato ("quando o expert some").
+- Semáforo: amarelo com 7 dias ou menos para o prazo (`DIAS_VENCE_LOGO`), vermelho vencido. Avisos da manhã: Vercel Cron `/api/cron/entrega` às 10h UTC chama `avisos_da_entrega()` (só service_role): entrega amarela avisa o titular; entrega vencida avisa titular e admins; call ou gate vencido sem check avisa o titular (cliente antigo fora); D75 sem conclusão avisa os admins. Cada aviso sai uma vez (colunas `avisado_*`). Testar sempre com rollback: avisa admins reais.
+- NPS: o playbook manda coletar em call (a partir do D72), não por mensagem; o link da pesquisa é aberto durante a call. O formato da call de NPS ainda será definido por ele.
+- Skill de ata de reunião para os estrategistas: `docs/skill-ata-de-reuniao/SKILL.md` (lê a transcrição, devolve a ata no modelo do playbook e os pontos para confirmar). Precisa ser instalada no Claude de cada estrategista.
+
 ## Decisões de 06/12/2026 (lista do que falta)
 - Lançamentos ficam de lado por enquanto: não religar Berry nem Meta Ads dos lançamentos ativos (as chaves da Berry se perderam com o banco antigo).
 - Desligar o Power Desk é com o Haron; não é tarefa da Central.

@@ -197,3 +197,52 @@ export async function adicionarClienteAntigo(_a: Resultado, f: FormData): Promis
   revalidatePath("/acompanhamento");
   redirect(`/clientes/${data}`);
 }
+
+// Playbook: estrategista de apoio (admin), passos da linha do tempo, objetivo
+// do expert e tentativas de contato.
+export async function definirApoio(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await obterSessao();
+  if (sessao.perfil?.papel !== "admin") return { erro: "Só o admin escolhe o apoio." };
+  const parceria = String(f.get("parceria"));
+  const { error } = await sessao.supabase.rpc("definir_apoio", {
+    p_parceria: parceria,
+    p_apoio: String(f.get("apoio") ?? "") || null,
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Apoio salvo." };
+}
+
+export async function marcarPasso(parceria: string, passo: string, feito: boolean): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const { error } = await sessao.supabase.rpc("marcar_passo", { p_passo: passo, p_feito: feito });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Salvo." };
+}
+
+export async function salvarObjetivo(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const parceria = String(f.get("parceria"));
+  const { error } = await sessao.supabase.rpc("salvar_objetivo", { p_parceria: parceria, p_objetivo: String(f.get("objetivo") ?? "") });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Objetivo salvo." };
+}
+
+export async function registrarContato(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const parceria = String(f.get("parceria"));
+  const { error } = await sessao.supabase.rpc("registrar_contato", {
+    p_parceria: parceria,
+    p_dia: String(f.get("dia") ?? "") || null,
+    p_como: String(f.get("como") ?? ""),
+    p_nota: String(f.get("nota") ?? ""),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Tentativa registrada." };
+}

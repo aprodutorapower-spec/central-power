@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { fimDoPrazo, PRAZO_DIAS } from "@/lib/acompanhamento";
+import { fimDoPrazo, META_INTERNA_DIAS, metaInterna, PRAZO_DIAS } from "@/lib/acompanhamento";
 import { diasEntre } from "@/lib/datas";
 import { formatarData, hoje as hojeSP } from "@/lib/datas";
 import {
@@ -22,10 +22,14 @@ import {
   textoDoEvento,
 } from "@/lib/vendas";
 import { BotaoCopiar } from "../../interacoes";
-import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, estrategistasAtivos, nomeDoCliente, type ClienteLido, type IndicacaoLida } from "../dados";
+import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, estrategistasAtivos, nomeDoCliente, type ClienteLido, type IndicacaoLida, type PassoLido } from "../dados";
 import {
   Anotacoes,
   ApagarCall,
+  CheckDoPasso,
+  DefinirApoio,
+  NovoContato,
+  ObjetivoDoExpert,
   InvalidarIndicacao,
   MarcarConcluida,
   NovaIndicacao,
@@ -35,9 +39,10 @@ import {
   TrocarEstrategista,
 } from "../pecas";
 
-type Aba = "entregas" | "venda" | "historico";
+type Aba = "entregas" | "linha" | "venda" | "historico";
 const ABAS: [Aba, string][] = [
   ["entregas", "Entregas"],
+  ["linha", "Linha do tempo"],
   ["venda", "Cliente e venda"],
   ["historico", "Histórico"],
 ];
@@ -83,7 +88,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   await supabase.rpc("marcar_notificacoes_lidas", { p_parceria: id });
 
   const lead_id = cliente.lead_id ?? "00000000-0000-0000-0000-000000000000";
-  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos] =
+  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos, { data: passosBrutos }, { data: contatos }] =
     await Promise.all([
       supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", lead_id).maybeSingle(),
       supabase.rpc("pessoas_da_parceria", { p_parceria: id }),
@@ -93,7 +98,13 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
       supabase.from("leads").select(CAMPOS_INDICACAO).eq("parceria_indicou_id", id).order("criado_em"),
       headers(),
+      supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por").eq("parceria_id", id).order("dia").order("ordem"),
+      supabase.from("parceria_contatos").select("id, dia, como, nota, criado_por").eq("parceria_id", id).order("dia", { ascending: false }),
     ]);
+  const passos = (passosBrutos ?? []) as PassoLido[];
+  const meta = metaInterna(cliente.inicio);
+  const faltamMeta = diasEntre(hoje, meta);
+  const diaAtual = diasEntre(cliente.inicio, hoje);
   const indicacoes = (indicacoesBrutas ?? []) as IndicacaoLida[];
   const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host") ?? "central-power.vercel.app";
   const linkNps = `${host.startsWith("localhost") ? "http" : "https"}://${host}/nps/${cliente.nps_token}`;
@@ -119,19 +130,28 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       <h1 className="mt-2 text-2xl font-semibold">{nome}</h1>
       <p className="mt-1 text-sm text-apagado">
         Venda em {formatarData(cliente.inicio)} ·{" "}
-        {cliente.estrategista_id ? `Estrategista: ${nomes[cliente.estrategista_id] ?? "—"}` : "Sem estrategista"} ·{" "}
+        {cliente.estrategista_id ? `Titular: ${nomes[cliente.estrategista_id] ?? "—"}` : "Sem estrategista"} ·{" "}
+        {cliente.apoio_id ? `Apoio: ${nomes[cliente.apoio_id] ?? "—"}` : "Sem apoio"} ·{" "}
         <span className={ativa ? "" : "text-power-claro"}>{NOME_STATUS_PARCERIA[cliente.status]}</span>
         {cliente.antigo ? " · Cliente antigo" : ""}
       </p>
       <p className="mt-1 text-sm">
-        <span className="text-apagado">Prazo de {PRAZO_DIAS} dias: </span>
-        {formatarData(fim)}
         {cliente.concluida_em ? (
-          <span className="text-ok"> · Implementação concluída em {formatarData(cliente.concluida_em.slice(0, 10))}</span>
+          <span className="text-ok">Implementação concluída em {formatarData(cliente.concluida_em.slice(0, 10))}</span>
         ) : (
-          <span className={faltam < 0 ? "text-power-claro" : faltam <= 15 ? "text-atencao" : "text-apagado"}>
-            {" "}· {faltam < 0 ? `passou há ${-faltam} dia${faltam === -1 ? "" : "s"}` : faltam === 0 ? "vence hoje" : `faltam ${faltam} dias`}
-          </span>
+          <>
+            <span className="text-apagado">Hoje é o D{diaAtual} · </span>
+            <span className="text-apagado">Meta interna D{META_INTERNA_DIAS}: </span>
+            {formatarData(meta)}
+            <span className={faltamMeta < 0 ? "text-power-claro" : faltamMeta <= 7 ? "text-atencao" : "text-apagado"}>
+              {" "}({faltamMeta < 0 ? `passou há ${-faltamMeta} dia${faltamMeta === -1 ? "" : "s"}` : faltamMeta === 0 ? "hoje" : `faltam ${faltamMeta}`})
+            </span>
+            <span className="text-apagado"> · Contrato D{PRAZO_DIAS}: </span>
+            {formatarData(fim)}
+            <span className={faltam < 0 ? "text-power-claro" : "text-apagado"}>
+              {" "}({faltam < 0 ? `passou há ${-faltam} dia${faltam === -1 ? "" : "s"}` : faltam === 0 ? "hoje" : `faltam ${faltam}`})
+            </span>
+          </>
         )}
       </p>
       {cliente.status === "cancelada" ? (
@@ -143,9 +163,15 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
 
       {admin ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-borda bg-cartao p-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-apagado">Quem cuida:</span>
-            <TrocarEstrategista parceria={id} atual={cliente.estrategista_id} estrategistas={ativos} />
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-14 text-apagado">Titular:</span>
+              <TrocarEstrategista parceria={id} atual={cliente.estrategista_id} estrategistas={ativos} />
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="w-14 text-apagado">Apoio:</span>
+              <DefinirApoio parceria={id} atual={cliente.apoio_id} titular={cliente.estrategista_id} estrategistas={ativos} />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <MarcarConcluida parceria={id} concluida={Boolean(cliente.concluida_em)} />
@@ -310,8 +336,9 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             ) : todasFeitas || admin ? (
               <div className="mt-3 space-y-2 rounded-xl border border-borda bg-cartao p-4 text-sm">
                 <p>
-                  Mande este link ao cliente pelo WhatsApp. É uma pergunta só; a resposta aparece aqui. Ele precisa
-                  responder, mesmo que a nota seja baixa: quem não responde conta contra a meta.
+                  Pelo playbook, o NPS é coletado numa call com o expert, a partir do D72. Na call, mande este link e
+                  peça que ele responda ali mesmo. É uma pergunta só e a resposta aparece aqui. Quem não responde
+                  conta contra a meta, mesmo que a nota fosse baixa.
                 </p>
                 <p className="break-all text-apagado">{linkNps}</p>
                 <BotaoCopiar texto={linkNps} className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
@@ -329,6 +356,89 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             <div className="mt-3">
               <Anotacoes parceria={id} texto={cliente.observacao} podeMexer={podeMexer} />
             </div>
+          </section>
+        </div>
+      ) : null}
+
+      {aba === "linha" ? (
+        <div className="mt-6 space-y-8">
+          <section>
+            <h2 className="text-lg font-semibold">Objetivo do expert</h2>
+            <p className="mt-1 text-sm text-apagado">Registrado na call 1: meta de faturamento em 12 meses e o produto de alto valor.</p>
+            <div className="mt-3">
+              <ObjetivoDoExpert parceria={id} texto={cliente.objetivo} podeMexer={podeMexer} />
+            </div>
+          </section>
+
+          <section>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Passo a passo do playbook</h2>
+              <span className="text-sm text-apagado">
+                {passos.filter((p) => p.feito_em).length} de {passos.length} feitos
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-apagado">
+              Dias corridos a partir da venda (D0). Calls e gates (pontos de verificação) vencidos sem check avisam o
+              estrategista na manhã seguinte.
+            </p>
+            <ol className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao">
+              {passos.map((p) => {
+                const atrasado = !p.feito_em && p.prazo < hoje;
+                const hojeOuLogo = !p.feito_em && !atrasado && diasEntre(hoje, p.prazo) <= 2;
+                return (
+                  <li key={p.id} className="flex gap-3 px-4 py-3">
+                    <CheckDoPasso parceria={id} id={p.id} feito={Boolean(p.feito_em)} podeMexer={podeMexer} />
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm ${p.feito_em ? "text-apagado line-through" : ""}`}>
+                        {p.tipo !== "passo" ? (
+                          <span className={`mr-2 rounded px-1.5 py-0.5 text-xs ${p.tipo === "call" ? "bg-power/25" : "bg-cartao-2"}`}>
+                            {p.tipo === "call" ? "Call" : "Gate"}
+                          </span>
+                        ) : null}
+                        {p.titulo}
+                      </p>
+                      <p className="mt-0.5 text-xs text-apagado">
+                        D{p.dia} · {formatarData(p.prazo)}
+                        {p.quem ? ` · ${p.quem}` : ""}
+                        {p.feito_em ? (
+                          ` · feito em ${formatarData(p.feito_em.slice(0, 10))}${p.feito_por ? ` por ${nomes[p.feito_por] ?? "alguém"}` : ""}`
+                        ) : atrasado ? (
+                          <span className="text-power-claro"> · atrasado</span>
+                        ) : hojeOuLogo ? (
+                          <span className="text-atencao"> · {p.prazo === hoje ? "hoje" : "nos próximos dias"}</span>
+                        ) : null}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold">Tentativas de contato</h2>
+            <p className="mt-1 text-sm text-apagado">
+              Quando o expert some: lembrete no grupo com 2 dias, áudio com dois horários com 4, Ricardo entra com 7 e
+              aviso ao Mac com 10. Registre cada tentativa: o histórico protege o prazo.
+            </p>
+            {(contatos ?? []).length ? (
+              <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+                {(contatos ?? []).map((c) => (
+                  <li key={c.id} className="px-4 py-2.5">
+                    <span className="tabular-nums text-apagado">{formatarData(c.dia)}</span> · {c.como}
+                    {c.nota ? ` · ${c.nota}` : ""}
+                    <span className="text-apagado"> · {c.criado_por ? (nomes[c.criado_por] ?? "—") : "—"}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-3 text-sm text-apagado">Nenhuma tentativa registrada.</p>
+            )}
+            {podeMexer ? (
+              <div className="mt-4 rounded-xl border border-borda bg-cartao p-4">
+                <NovoContato parceria={id} hoje={hoje} />
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -499,6 +609,8 @@ function textoDaParceria(e: EventoParceria, nomes: Record<string, string>) {
       return "Implementação marcada como concluída";
     case "conclusao_desfeita":
       return "Conclusão da implementação desfeita";
+    case "apoio":
+      return d.para ? `Apoio: ${nome(d.para)}` : "Apoio retirado";
     case "antigo":
       return `Cliente antigo adicionado para ${nome(d.estrategista_id)}`;
     default:

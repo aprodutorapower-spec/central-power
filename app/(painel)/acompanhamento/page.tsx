@@ -5,6 +5,7 @@ import {
   DIAS_ALERTA,
   linhaDoCliente,
   META_INDICACOES,
+  META_INTERNA_DIAS,
   META_NPS,
   metricas,
   NOTA_BOA,
@@ -234,10 +235,12 @@ function Prazo({ l }: { l: ReturnType<typeof linhaDoCliente> }) {
         Concluído em {l.diasLevados} dias{l.noPrazo ? "" : " (fora do prazo)"}
       </span>
     );
-  if (l.diasFaltando < 0) return <span className="text-power-claro">Prazo passou há {-l.diasFaltando} dias</span>;
+  if (l.diasFaltando < 0) return <span className="text-power-claro">Contrato venceu há {-l.diasFaltando} dias</span>;
+  const meta =
+    l.diasParaMeta < 0 ? `passou da meta D${META_INTERNA_DIAS}` : l.diasParaMeta === 0 ? `meta D${META_INTERNA_DIAS} hoje` : `${l.diasParaMeta} para a meta D${META_INTERNA_DIAS}`;
   return (
-    <span className={l.diasFaltando <= DIAS_ALERTA ? "text-atencao" : "text-apagado"}>
-      {l.diasFaltando === 0 ? "Vence hoje" : `Faltam ${l.diasFaltando} dias`}
+    <span className={l.diasParaMeta < 0 ? "text-power-claro" : l.diasFaltando <= DIAS_ALERTA ? "text-atencao" : "text-apagado"}>
+      {l.diasFaltando === 0 ? "Contrato vence hoje" : `Faltam ${l.diasFaltando} dias`} ({meta})
     </span>
   );
 }

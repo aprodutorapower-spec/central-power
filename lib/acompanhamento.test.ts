@@ -59,6 +59,8 @@ test("linha do cliente: prazo, dias, indicações e NPS", () => {
     "2027-03-01",
   );
   assert.equal(l.fim, "2027-03-06");
+  assert.equal(l.meta, "2027-02-19");
+  assert.equal(l.diasParaMeta, -10);
   assert.equal(l.diasFaltando, 5);
   assert.equal(l.diasLevados, 76);
   assert.ok(l.noPrazo);

@@ -24,7 +24,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const hoje = hojeSP();
 
   let consulta = supabase.from("parcerias").select(CAMPOS_CLIENTE).order("inicio", { ascending: false });
-  if (!admin) consulta = consulta.eq("estrategista_id", perfil.id);
+  if (!admin) consulta = consulta.or(`estrategista_id.eq.${perfil.id},apoio_id.eq.${perfil.id}`);
   else if (filtro === "sem") consulta = consulta.is("estrategista_id", null);
   else if (filtro) consulta = consulta.eq("estrategista_id", filtro);
 
@@ -129,6 +129,8 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
                     <span className="text-xs text-apagado">
                       Venda em {formatarData(c.inicio)}
                       {admin ? ` · ${c.estrategista_id ? (nomes[c.estrategista_id] ?? "estrategista inativo") : "sem estrategista"}` : ""}
+                      {admin && c.apoio_id ? ` (apoio: ${nomes[c.apoio_id] ?? "—"})` : ""}
+                      {!admin && c.apoio_id === perfil.id ? " · você é o apoio" : ""}
                       {c.status !== "ativa" ? ` · ${NOME_STATUS_PARCERIA[c.status]}` : ""}
                     </span>
                   </div>

@@ -12,6 +12,8 @@
 import { diasEntre, somarDias } from "./datas.ts";
 
 export const PRAZO_DIAS = 90;
+// Meta interna do playbook: última entrega aprovada até o D75 (15 dias de folga).
+export const META_INTERNA_DIAS = 75;
 export const PRAZO_IDEAL_DIAS = 70;
 export const DIAS_ALERTA = 15;
 export const META_NO_PRAZO = 1;
@@ -21,6 +23,7 @@ export const NOTA_BOA = 8;
 
 export const fimDoPrazo = (inicio: string) => somarDias(inicio, PRAZO_DIAS);
 export const mesDoFim = (inicio: string) => fimDoPrazo(inicio).slice(0, 7);
+export const metaInterna = (inicio: string) => somarDias(inicio, META_INTERNA_DIAS);
 
 export function ultimoDiaDoMes(mes: string) {
   const [a, m] = mes.split("-").map(Number);
@@ -71,6 +74,8 @@ export function linhaDoCliente(c: ClienteDaTurma, mes: string, hoje: string) {
   const npsValido = c.nps_respondido_em != null && c.nps_respondido_em <= ate ? c.nps_nota : null;
   return {
     fim,
+    meta: metaInterna(c.inicio),
+    diasParaMeta: diasEntre(hoje, metaInterna(c.inicio)),
     diasFaltando: diasEntre(hoje, fim),
     diasLevados,
     noPrazo: c.concluida_em != null && c.concluida_em <= fim,

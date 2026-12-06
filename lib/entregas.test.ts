@@ -12,7 +12,8 @@ test("situação da entrega pelo prazo", () => {
   assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-09"), HOJE), "atrasada");
   assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-10"), HOJE), "vence_hoje");
   assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-13"), HOJE), "vence_logo");
-  assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-14"), HOJE), "no_prazo");
+  assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-17"), HOJE), "vence_logo");
+  assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-18"), HOJE), "no_prazo");
   assert.equal(situacaoDaEntrega(e("a", 1, null), HOJE), "sem_prazo");
   assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-01", "feito"), HOJE), "feita");
   assert.equal(situacaoDaEntrega(e("a", 1, "2026-12-01", "fazendo"), HOJE), "atrasada");

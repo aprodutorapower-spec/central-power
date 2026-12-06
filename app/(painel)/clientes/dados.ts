@@ -9,6 +9,8 @@ export type ClienteLido = {
   id: string;
   lead_id: string | null;
   estrategista_id: string | null;
+  apoio_id: string | null;
+  objetivo: string;
   status: StatusParceria;
   inicio: string;
   observacao: string;
@@ -25,7 +27,7 @@ export type ClienteLido = {
 };
 
 export const CAMPOS_CLIENTE =
-  "id, lead_id, estrategista_id, status, inicio, observacao, antigo, cliente_nome, cliente_whatsapp, concluida_em, nps_nota, nps_comentario, nps_respondido_em, nps_token, leads!parcerias_lead_id_fkey(nome, whatsapp, venda), parceria_entregas(id, titulo, descricao, ordem, prazo, status, observacao, feito_em, atualizado_em, atualizado_por)";
+  "id, lead_id, estrategista_id, apoio_id, objetivo, status, inicio, observacao, antigo, cliente_nome, cliente_whatsapp, concluida_em, nps_nota, nps_comentario, nps_respondido_em, nps_token, leads!parcerias_lead_id_fkey(nome, whatsapp, venda), parceria_entregas(id, titulo, descricao, ordem, prazo, status, observacao, feito_em, atualizado_em, atualizado_por)";
 
 export type Aviso = { id: string; texto: string; link: string; parceria_id: string | null; criado_em: string };
 
@@ -67,3 +69,15 @@ export type IndicacaoLida = {
 };
 export const CAMPOS_INDICACAO =
   "id, nome, whatsapp, profissao, profissional_liberal, indicacao_invalida, agendado_em, status, criado_em, parceria_indicou_id";
+
+export type PassoLido = {
+  id: string;
+  dia: number;
+  titulo: string;
+  quem: string;
+  tipo: "passo" | "call" | "gate";
+  ordem: number;
+  prazo: string;
+  feito_em: string | null;
+  feito_por: string | null;
+};

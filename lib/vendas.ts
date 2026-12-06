@@ -276,6 +276,9 @@ const ERROS: Record<string, string> = {
   LIBERAL: "Diga se a pessoa é profissional liberal.",
   SEM_SDR: "Não há SDR ativa para receber a indicação. Cadastre uma em Equipe de vendas.",
   NOTA: "Escolha uma nota de 0 a 10.",
+  PASSO_INVALIDO: "Esse passo não existe mais. Recarregue a página.",
+  COMO: "Diga como foi a tentativa de contato.",
+  APOIO_TITULAR: "O apoio precisa ser outro estrategista, não o titular.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {

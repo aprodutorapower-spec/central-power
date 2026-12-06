@@ -5,6 +5,10 @@ import { BotaoEnviar } from "@/app/botao-enviar";
 import { NOME_STATUS_ENTREGA, STATUS_ENTREGA, type StatusEntrega } from "@/lib/entregas";
 import {
   adicionarClienteAntigo,
+  definirApoio,
+  marcarPasso,
+  registrarContato,
+  salvarObjetivo,
   apagarCall,
   invalidarIndicacao,
   marcarConcluida,
@@ -486,6 +490,119 @@ export function FormClienteAntigo({
         Adicionar cliente
       </BotaoEnviar>
       <Retorno r={r} />
+    </form>
+  );
+}
+
+export function DefinirApoio({
+  parceria,
+  atual,
+  titular,
+  estrategistas,
+}: {
+  parceria: string;
+  atual: string | null;
+  titular: string | null;
+  estrategistas: { id: string; nome: string }[];
+}) {
+  const [r, acao] = useActionState(definirApoio, VAZIO);
+  return (
+    <form action={acao} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="parceria" value={parceria} />
+      <select name="apoio" defaultValue={atual ?? ""} aria-label="Estrategista de apoio" className={`${CAMPO} w-auto`}>
+        <option value="">Sem apoio</option>
+        {estrategistas
+          .filter((e) => e.id !== titular)
+          .map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nome}
+            </option>
+          ))}
+      </select>
+      <BotaoEnviar className="rounded-lg border border-borda px-3 py-2 text-sm hover:border-power">Salvar apoio</BotaoEnviar>
+      <Retorno r={r} />
+    </form>
+  );
+}
+
+// Check de um passo da linha do tempo (otimista: marca na hora e desfaz se falhar).
+export function CheckDoPasso({ parceria, id, feito, podeMexer }: { parceria: string; id: string; feito: boolean; podeMexer: boolean }) {
+  const [marcado, setMarcado] = useState(feito);
+  const [indo, ir] = useTransition();
+  const [r, setR] = useState<Resultado>(VAZIO);
+  return (
+    <span className="inline-flex flex-col items-start">
+      <input
+        type="checkbox"
+        checked={marcado}
+        disabled={!podeMexer || indo}
+        aria-label={marcado ? "Desmarcar passo" : "Marcar passo como feito"}
+        onChange={(e) => {
+          const novo = e.target.checked;
+          setMarcado(novo);
+          ir(async () => {
+            const resp = await marcarPasso(parceria, id, novo);
+            if (resp.erro) {
+              setMarcado(!novo);
+              setR(resp);
+            } else setR(VAZIO);
+          });
+        }}
+        className="h-5 w-5 accent-[var(--color-power)]"
+      />
+      {r.erro ? <Retorno r={r} /> : null}
+    </span>
+  );
+}
+
+export function ObjetivoDoExpert({ parceria, texto, podeMexer }: { parceria: string; texto: string; podeMexer: boolean }) {
+  const [r, acao] = useActionState(salvarObjetivo, VAZIO);
+  if (!podeMexer) return <p className="whitespace-pre-line text-sm">{texto || "—"}</p>;
+  return (
+    <form action={acao} className="space-y-2">
+      <input type="hidden" name="parceria" value={parceria} />
+      <textarea
+        name="objetivo"
+        defaultValue={texto}
+        maxLength={2000}
+        rows={3}
+        placeholder="Ex.: faturar R$ 50 mil por mês em 12 meses vendendo mentoria individual"
+        aria-label="Objetivo do expert"
+        className={CAMPO}
+      />
+      <BotaoEnviar className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">Salvar objetivo</BotaoEnviar>
+      <Retorno r={r} />
+    </form>
+  );
+}
+
+const FORMAS_DE_CONTATO = ["Mensagem no grupo", "Áudio", "Ligação", "Mensagem direta", "Aviso ao Ricardo", "Aviso ao Mac"];
+
+export function NovoContato({ parceria, hoje }: { parceria: string; hoje: string }) {
+  const [r, acao] = useActionState(registrarContato, VAZIO);
+  return (
+    <form action={acao} className="grid gap-2 sm:grid-cols-[auto_auto_1fr]">
+      <input type="hidden" name="parceria" value={parceria} />
+      <label className="text-sm">
+        <span className="text-apagado">Dia</span>
+        <input type="date" name="dia" defaultValue={hoje} max={hoje} required className={`${CAMPO} mt-1`} />
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">Como</span>
+        <select name="como" defaultValue={FORMAS_DE_CONTATO[0]} className={`${CAMPO} mt-1`}>
+          {FORMAS_DE_CONTATO.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">O que foi dito ou pedido</span>
+        <input name="nota" maxLength={500} placeholder="Ex.: cobrei a aprovação da oferta" className={`${CAMPO} mt-1`} />
+      </label>
+      <div className="sm:col-span-3">
+        <BotaoEnviar className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">Registrar tentativa</BotaoEnviar>
+        <Retorno r={r} />
+      </div>
     </form>
   );
 }

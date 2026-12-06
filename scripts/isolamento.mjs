@@ -1265,6 +1265,39 @@ async function testarParcerias() {
   const { data: antigoVisto } = await est2.cliente.from("parcerias").select("id, cliente_nome").eq("id", antigo ?? "");
   confere("admin adiciona cliente antigo com entregas já feitas", !admAntigo && entAntigo?.filter((e) => e.status === "feito").length === 2 && antigoVisto?.length === 1);
   await servico.from("parcerias").delete().eq("id", antigo ?? "");
+
+  // Playbook: apoio, linha do tempo e tentativas de contato.
+  const { count: passos } = await servico.from("parceria_passos").select("id", { count: "exact", head: true }).eq("parceria_id", parceria);
+  confere("parceria nova recebe a linha do tempo do playbook", (passos ?? 0) > 20);
+  const { error: estApoio } = await est2.cliente.rpc("definir_apoio", { p_parceria: parceria, p_apoio: est1.perfilId });
+  confere("estrategista não escolhe o apoio", Boolean(estApoio));
+  const { error: apoioTitular } = await gestor.cliente.rpc("definir_apoio", { p_parceria: parceria, p_apoio: est2.perfilId });
+  confere("apoio não pode ser o próprio titular", codigo(apoioTitular).includes("APOIO_TITULAR"));
+  const { error: admApoio } = await gestor.cliente.rpc("definir_apoio", { p_parceria: parceria, p_apoio: est1.perfilId });
+  const { data: apoioVe } = await est1.cliente.from("parcerias").select("id").eq("id", parceria);
+  const { data: apoioLead } = await est1.cliente.from("leads").select("id").eq("id", lead.id);
+  confere("admin escolhe o apoio, que passa a ver o cliente e a venda", !admApoio && apoioVe?.length === 1 && apoioLead?.length === 1);
+  const { data: umPasso } = await servico.from("parceria_passos").select("id").eq("parceria_id", parceria).limit(1).single();
+  const { error: apoioMarca } = await est1.cliente.rpc("marcar_passo", { p_passo: umPasso.id, p_feito: true });
+  const { data: passoFeito } = await servico.from("parceria_passos").select("feito_em, feito_por").eq("id", umPasso.id).single();
+  confere("apoio marca um passo da linha do tempo", !apoioMarca && Boolean(passoFeito?.feito_em) && passoFeito.feito_por === est1.perfilId);
+  const { error: closerPasso } = await closer.cliente.rpc("marcar_passo", { p_passo: umPasso.id, p_feito: false });
+  confere("closer não marca passo", Boolean(closerPasso));
+  const { data: closerVePassos } = await closer.cliente.from("parceria_passos").select("id").eq("parceria_id", parceria);
+  confere("closer não vê a linha do tempo", !closerVePassos?.length);
+  const { error: contato } = await est1.cliente.rpc("registrar_contato", { p_parceria: parceria, p_dia: "2026-12-10", p_como: "Áudio", p_nota: "cobrei" });
+  const { error: contatoSdr } = await sdr.cliente.rpc("registrar_contato", { p_parceria: parceria, p_dia: "2026-12-10", p_como: "Áudio", p_nota: "" });
+  confere("titular/apoio registram tentativa de contato; SDR não", !contato && Boolean(contatoSdr));
+  const { error: objetivo } = await est2.cliente.rpc("salvar_objetivo", { p_parceria: parceria, p_objetivo: "50 mil/mês" });
+  const { data: obj } = await servico.from("parcerias").select("objetivo").eq("id", parceria).single();
+  confere("titular salva o objetivo do expert", !objetivo && obj?.objetivo === "50 mil/mês");
+  for (const [quem, cliente] of [["admin", gestor.cliente], ["estrategista", est2.cliente], ["sem login", anonimo]]) {
+    const { error } = await cliente.rpc("avisos_da_entrega");
+    confere(`${quem} não dispara a rotina de avisos`, Boolean(error));
+  }
+  await gestor.cliente.rpc("definir_apoio", { p_parceria: parceria, p_apoio: null });
+  const { data: semApoio } = await est1.cliente.from("parcerias").select("id").eq("id", parceria);
+  confere("tirar o apoio corta o acesso dele", !semApoio?.length);
 }
 
 try {
