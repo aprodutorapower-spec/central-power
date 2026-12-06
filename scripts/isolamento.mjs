@@ -1039,6 +1039,64 @@ async function testarGoogle() {
   confere("SDR vê o link do Meet da própria call", daSdr?.meet_link === "https://meet.google.com/teste");
 }
 
+// Etapa E: comissão só para o admin; mês fechado não muda.
+async function testarComissoes() {
+  const closer = await criarPessoa("CCLOSER", "closer");
+  const sdr = await criarPessoa("CSDR", "sdr");
+  const gestor = await criarPessoa("CADM", "admin");
+  const estrategista = await criarPessoa("CEST", "estrategista");
+  const anonimo = createClient(URL, ANON, semSessao);
+  const MES_TESTE = "2000-01-01";
+  await servico.from("comissao_eventos").delete().eq("mes", MES_TESTE);
+  await servico.from("comissao_meses").delete().eq("mes", MES_TESTE);
+
+  const { data: regras } = await gestor.cliente.from("regras_comissao").select("vigente_desde");
+  confere("admin lê as regras da comissão", (regras ?? []).length > 0);
+  for (const [quem, cliente] of [["SDR", sdr.cliente], ["closer", closer.cliente], ["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+    let nada = true;
+    for (const tabela of ["regras_comissao", "comissao_meses", "comissao_linhas", "comissao_eventos"]) {
+      const { data } = await cliente.from(tabela).select("*").limit(1);
+      if (data?.length) nada = false;
+    }
+    confere(`${quem} não vê nada de comissão`, nada);
+  }
+
+  const { data: lead } = await servico.from("leads").insert({
+    nome: `${MARCA} venda`, whatsapp: "1", origem: "seguidor", sdr_id: sdr.perfilId, sdr_origem_id: sdr.perfilId,
+    closer_id: closer.perfilId, inicio: new Date().toISOString(), status: "venda", vendido_em: new Date().toISOString(),
+    venda: { entrada: 4000, total: 28000, cheia: true },
+  }).select("id").single();
+  for (const [quem, cliente] of [["SDR", sdr.cliente], ["closer", closer.cliente]]) {
+    const { error } = await cliente.rpc("marcar_parcela_paga", { p_lead: lead.id, p_dia: "2026-12-01" });
+    confere(`${quem} não marca a 1ª parcela`, Boolean(error));
+  }
+  const { error: marcou } = await gestor.cliente.rpc("marcar_parcela_paga", { p_lead: lead.id, p_dia: "2026-12-01" });
+  const { data: paga } = await servico.from("leads").select("primeira_parcela_paga_em").eq("id", lead.id).single();
+  confere("admin marca a 1ª parcela paga", !marcou && paga?.primeira_parcela_paga_em === "2026-12-01");
+
+  for (const [quem, cliente] of [["admin", gestor.cliente], ["closer", closer.cliente]]) {
+    const { error } = await cliente.rpc("gravar_fechamento", { p_mes: MES_TESTE, p_quem: null, p_linhas: [], p_total: 0 });
+    confere(`${quem} logado não grava fechamento direto`, Boolean(error));
+  }
+  const { data: fechou } = await servico.rpc("gravar_fechamento", { p_mes: MES_TESTE, p_quem: gestor.perfilId, p_linhas: [], p_total: 0 });
+  const { data: deNovo } = await servico.rpc("gravar_fechamento", { p_mes: MES_TESTE, p_quem: gestor.perfilId, p_linhas: [], p_total: 9 });
+  confere("mês fechado não é gravado de novo", fechou === true && deNovo === false);
+  const { error: noFechado } = await gestor.cliente.rpc("marcar_parcela_paga", { p_lead: lead.id, p_dia: "2000-01-15" });
+  confere("parcela não entra em mês fechado", (noFechado?.message ?? "").includes("MES_FECHADO"));
+  const { error: semMotivo } = await gestor.cliente.rpc("reabrir_mes", { p_mes: MES_TESTE, p_motivo: " " });
+  confere("reabrir exige motivo", (semMotivo?.message ?? "").includes("MOTIVO"));
+  const { error: closerReabre } = await closer.cliente.rpc("reabrir_mes", { p_mes: MES_TESTE, p_motivo: "x" });
+  confere("closer não reabre mês", Boolean(closerReabre));
+  const { error: reabriu } = await gestor.cliente.rpc("reabrir_mes", { p_mes: MES_TESTE, p_motivo: `${MARCA} correção` });
+  const { data: hist } = await servico.from("comissao_eventos").select("tipo, motivo").eq("mes", MES_TESTE);
+  confere("admin reabre com motivo registrado", !reabriu && hist?.some((h) => h.tipo === "reabriu" && h.motivo.includes("correção")));
+  await servico.from("comissao_eventos").delete().eq("mes", MES_TESTE);
+  await servico.from("comissao_meses").delete().eq("mes", MES_TESTE);
+
+  const { error: closerRegras } = await closer.cliente.rpc("salvar_regras_comissao", { p_regras: {} });
+  confere("closer não muda as regras", Boolean(closerRegras));
+}
+
 try {
   await limpar();
   await testar();
@@ -1050,6 +1108,8 @@ try {
   await testarAgenda();
   await limpar();
   await testarGoogle();
+  await limpar();
+  await testarComissoes();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

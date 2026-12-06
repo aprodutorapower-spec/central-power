@@ -33,6 +33,8 @@ const ICONES = {
   crm: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z",
   ofertas: "M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01",
   mais: "M5 12h.01M12 12h.01M19 12h.01",
+  relatorios: "M4 4v16h16M8 16v-4M12 16V8M16 16v-6",
+  comissoes: "M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",
 };
 
 // Marca o item mais específico que bate com a página atual.

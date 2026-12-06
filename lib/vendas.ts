@@ -261,6 +261,9 @@ const ERROS: Record<string, string> = {
   AUSENCIA: "Essa ausência não existe mais. Recarregue a página.",
   RESERVA: "Essa reserva já venceu ou foi solta.",
   PERIODO: "Confira as datas e horários.",
+  MES_FECHADO: "Esse mês de comissão já está fechado. Reabra o mês antes de mudar.",
+  MES_ABERTO: "Esse mês não está fechado.",
+  REGRAS: "Regras inválidas.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {
