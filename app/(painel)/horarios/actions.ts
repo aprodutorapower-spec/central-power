@@ -2,7 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import type { Faixa } from "@/lib/agenda-closers";
+import { revogar } from "@/lib/google";
+import { bloquearNoGoogle, desbloquearNoGoogle, lerAgora } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
+import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { instanteDeBrasilia, mensagemDeErro } from "@/lib/vendas";
 
 export type Resultado = { erro?: string; ok?: string };
@@ -48,20 +51,57 @@ export async function bloquear(_anterior: Resultado, f: FormData): Promise<Resul
   const de = texto(f, "de");
   const ate = texto(f, "ate");
   if (!dia || !de || !ate) return { erro: "Informe o dia e o horário." };
-  const { error } = await sessao.supabase.rpc("bloquear_horario", {
+  const { data: id, error } = await sessao.supabase.rpc("bloquear_horario", {
     p_closer: texto(f, "closer"),
     p_inicio: instanteDeBrasilia(dia, de),
     p_fim: instanteDeBrasilia(dia, ate),
     p_motivo: texto(f, "motivo"),
   });
   if (error) return { erro: mensagemDeErro(error) };
-  return pronto("Horário bloqueado.");
+  // Com a agenda conectada, o bloqueio também vira evento "Bloqueado" no Google.
+  const google = await bloquearNoGoogle(String(id));
+  return pronto(
+    google === "ok"
+      ? "Horário bloqueado, também na Google Agenda."
+      : google === "erro"
+        ? "Horário bloqueado aqui, mas não consegui criar o evento no Google. A próxima leitura avisa se a conexão caiu."
+        : "Horário bloqueado.",
+  );
 }
 
 export async function desbloquear(id: string): Promise<Resultado> {
   const sessao = await daAgenda();
   if (!sessao) return { erro: "Sem permissão." };
+  const { data: bloqueio } = await sessao.supabase
+    .from("bloqueios")
+    .select("closer_id, google_evento_id")
+    .eq("id", id)
+    .maybeSingle();
   const { error } = await sessao.supabase.rpc("desbloquear_horario", { p_bloqueio: id });
   if (error) return { erro: mensagemDeErro(error) };
+  if (bloqueio?.google_evento_id) await desbloquearNoGoogle(bloqueio.closer_id, bloqueio.google_evento_id);
   return pronto("Bloqueio removido.");
+}
+
+// Lê a Google Agenda agora (a closer, a dela; o admin, a de qualquer closer).
+export async function atualizarGoogle(closer: string): Promise<Resultado> {
+  const sessao = await daAgenda();
+  if (!sessao) return { erro: "Sem permissão." };
+  if (sessao.perfil?.papel !== "admin" && closer !== sessao.perfil?.id) return { erro: "Sem permissão." };
+  await lerAgora([closer]);
+  return pronto("Agenda lida agora.");
+}
+
+// Desliga a Google Agenda da própria closer: tira a autorização no Google e
+// apaga os eventos guardados. As calls continuam marcadas na Central.
+export async function desconectarGoogle(): Promise<Resultado> {
+  const sessao = await daAgenda();
+  const eu = sessao?.perfil?.id;
+  if (!eu) return { erro: "Sem permissão." };
+  const admin = criarClienteAdmin();
+  const { data } = await admin.from("google_conexoes").select("refresh_cifrado").eq("perfil_id", eu).maybeSingle();
+  if (data) await revogar(data.refresh_cifrado).catch(() => null);
+  await admin.from("google_conexoes").delete().eq("perfil_id", eu);
+  await admin.from("eventos_google").delete().eq("closer_id", eu);
+  return pronto("Google Agenda desconectada.");
 }

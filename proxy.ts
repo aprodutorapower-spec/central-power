@@ -38,8 +38,14 @@ export async function proxy(request: NextRequest) {
   // O link de acesso precisa abrir para quem ainda não está logado.
   // A rotina automática (/api/cron) não tem login: ela se protege com o
   // próprio segredo.
+  // Privacidade e termos são públicas porque o Google exige para a conexão
+  // com a Google Agenda.
   const publico =
-    naTelaDeLogin || caminho.startsWith("/auth") || caminho.startsWith("/api/cron");
+    naTelaDeLogin ||
+    caminho.startsWith("/auth") ||
+    caminho.startsWith("/api/cron") ||
+    caminho === "/privacidade" ||
+    caminho === "/termos";
 
   if (!user && !publico) {
     const destino = request.nextUrl.clone();

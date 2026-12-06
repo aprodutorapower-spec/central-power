@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Horario } from "@/lib/agenda-closers";
 import { diaDe, hoje, somarDias } from "@/lib/datas";
+import { googleConfigurado } from "@/lib/google";
+import { lidaHa } from "@/lib/google-regras";
+import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
@@ -20,8 +23,16 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
   const inicio =
     typeof params.inicio === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.inicio) ? params.inicio : dia;
   const fim = somarDias(inicio, DIAS - 1);
+  await atualizarAgendas();
 
-  const [{ pessoas, nomes }, { data: horarios }, { data: calls }, { data: ausencias }] = await Promise.all([
+  const [
+    { pessoas, nomes },
+    { data: horarios },
+    { data: calls },
+    { data: ausencias },
+    { data: situacoes },
+    { data: compromissos },
+  ] = await Promise.all([
     equipeDeVendas(supabase, true),
     supabase.rpc("horarios", { p_de: inicio, p_ate: fim }),
     supabase
@@ -32,8 +43,36 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
       .lte("inicio", `${fim}T23:59:59-03:00`)
       .order("inicio"),
     supabase.from("ausencias").select("id, closer_id, de, ate, motivo").gte("ate", diasAtras(0)).order("de"),
+    supabase.rpc("situacao_google"),
+    supabase
+      .from("eventos_google")
+      .select("closer_id, evento_id, inicio, fim, titulo")
+      .eq("tipo", "compromisso")
+      .gte("fim", `${inicio}T00:00:00-03:00`)
+      .lte("inicio", `${fim}T23:59:59-03:00`)
+      .order("inicio"),
   ]);
+  const agora = new Date(diasAtras(0));
+  const google = new Map(
+    ((situacoes ?? []) as { perfil_id: string; lido_em: string | null; reconectar: boolean }[]).map((g) => [
+      g.perfil_id,
+      g,
+    ]),
+  );
   const closers = pessoas.filter((p) => p.papel === "closer");
+  // Selo: a leitura mais antiga entre as closers conectadas.
+  const leituras = closers
+    .map((c) => google.get(c.id))
+    .filter((g) => g && !g.reconectar)
+    .map((g) => g!.lido_em);
+  const maisAntiga = leituras.length
+    ? leituras.reduce((a, b) => (!a || !b ? null : a < b ? a : b), leituras[0])
+    : undefined;
+  const textoGoogle = (id: string) => {
+    if (!googleConfigurado()) return "";
+    const g = google.get(id);
+    return !g ? " · Google não conectada" : g.reconectar ? " · conexão com o Google caiu" : " · Google conectada";
+  };
   const lista = (horarios ?? []) as Horario[];
   // Mesmo instante pode vir escrito de jeitos diferentes: compara pelo ISO.
   const chave = (closer: string, instante: string) => `${closer}|${new Date(instante).toISOString()}`;
@@ -69,6 +108,7 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
       <p className="mt-1 text-sm text-apagado">
         Horários de cada closer na semana. Para mudar as faixas de alguém, abra &quot;Horários&quot; ao lado do nome.
       </p>
+      {maisAntiga !== undefined ? <p className="mt-1 text-xs text-apagado">Google Agenda {lidaHa(maisAntiga, agora)}.</p> : null}
 
       {typeof params.movidas === "string" ? (
         <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
@@ -101,9 +141,12 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
               <li key={c.id}>
                 <Link
                   href={`/horarios?closer=${c.id}`}
-                  className="inline-block rounded-full border border-borda px-3 py-1 hover:border-power"
+                  className={`inline-block rounded-full border px-3 py-1 hover:border-power ${
+                    google.get(c.id)?.reconectar ? "border-power" : "border-borda"
+                  }`}
                 >
                   Horários de {c.nome}
+                  <span className="text-apagado">{textoGoogle(c.id)}</span>
                 </Link>
               </li>
             ))}
@@ -137,6 +180,12 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
                     {closers.map((c) => {
                       const daCloser = doDia.filter((h) => h.closer_id === c.id);
                       const livres = daCloser.filter((h) => h.situacao === "livre").length;
+                      const doGoogle = (compromissos ?? []).filter(
+                        (e) =>
+                          e.closer_id === c.id &&
+                          diaDe(e.inicio) <= d &&
+                          diaDe(new Date(new Date(e.fim).getTime() - 1).toISOString()) >= d,
+                      );
                       return (
                         <li key={c.id} className="px-4 py-3">
                           <p className="text-sm">
@@ -177,6 +226,15 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
                                 );
                               })}
                             </div>
+                          ) : null}
+                          {doGoogle.length ? (
+                            <ul className="mt-2 space-y-0.5 text-xs text-apagado">
+                              {doGoogle.map((e) => (
+                                <li key={e.evento_id}>
+                                  Google: {horaDe(e.inicio)} até {horaDe(e.fim)} · {e.titulo || "compromisso"}
+                                </li>
+                              ))}
+                            </ul>
                           ) : null}
                         </li>
                       );

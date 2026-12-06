@@ -954,6 +954,91 @@ async function testarAgenda() {
   confere("só o admin liga \"atende calls\"", !virou?.length);
 }
 
+// Etapa D: Google Agenda. Token só para o servidor; títulos só para a closer e o admin.
+async function testarGoogle() {
+  const c1 = await criarPessoa("GCLOSER1", "closer");
+  const c2 = await criarPessoa("GCLOSER2", "closer");
+  const sdr = await criarPessoa("GSDR", "sdr");
+  const gestor = await criarPessoa("GADM", "admin");
+  const estrategista = await criarPessoa("GEST", "estrategista");
+  const anonimo = createClient(URL, ANON, semSessao);
+  const { dia, as } = diaUtil();
+
+  await servico.from("google_conexoes").insert({ perfil_id: c1.perfilId, refresh_cifrado: "falso" });
+  for (const [quem, cliente] of [["a própria closer", c1.cliente], ["o admin", gestor.cliente], ["sem login", anonimo]]) {
+    const { data } = await cliente.from("google_conexoes").select("refresh_cifrado");
+    confere(`${quem} não lê o token do Google`, !data?.length);
+  }
+  const situacao = async (cliente) => ((await cliente.rpc("situacao_google")).data ?? []).map((g) => g.perfil_id);
+  confere("closer vê a situação da própria conexão", (await situacao(c1.cliente)).includes(c1.perfilId));
+  confere("closer não vê a conexão de outra", !(await situacao(c2.cliente)).includes(c1.perfilId));
+  confere("SDR e admin veem a situação", (await situacao(sdr.cliente)).includes(c1.perfilId) && (await situacao(gestor.cliente)).includes(c1.perfilId));
+  confere("estrategista não vê conexões", !(await situacao(estrategista.cliente)).length);
+
+  const leitura = (bloqueios) => ({
+    p_closer: c1.perfilId,
+    p_de: as("00:00"),
+    p_ate: as("23:59"),
+    p_eventos: [
+      { id: "comp", inicio: as("10:00"), fim: as("11:00"), titulo: `${MARCA} dentista`, tipo: "compromisso" },
+      { id: "livre", inicio: as("19:30"), fim: as("20:30"), titulo: "LIVRE", tipo: "livre" },
+    ],
+    p_bloqueios: bloqueios,
+  });
+  for (const [quem, cliente] of [["closer", c1.cliente], ["admin", gestor.cliente]]) {
+    const { error } = await cliente.rpc("gravar_leitura_google", leitura([]));
+    confere(`${quem} logado não grava leitura do Google`, Boolean(error));
+  }
+  const { error: gravou } = await servico.rpc("gravar_leitura_google",
+    leitura([{ id: "bloq", inicio: as("12:00"), fim: as("13:00"), motivo: "médico" }]));
+  confere("servidor grava a leitura da agenda", !gravou);
+
+  const grade = ((await sdr.cliente.rpc("horarios", { p_de: dia, p_ate: dia })).data ?? []).filter((h) => h.closer_id === c1.perfilId);
+  const hora = (h) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(h.inicio));
+  const sit = (hh) => grade.find((h) => hora(h) === hh)?.situacao;
+  confere("compromisso do Google deixa o horário ocupado", sit("10:00") === "ocupado");
+  confere("bloqueio do Google deixa o horário ocupado", sit("12:00") === "ocupado");
+  confere("evento LIVRE abre horário extra", sit("19:30") === "livre");
+  confere("horário sem nada continua livre", sit("14:00") === "livre");
+
+  const titulos = async (cliente) => (await cliente.from("eventos_google").select("titulo").eq("closer_id", c1.perfilId)).data ?? [];
+  confere("closer lê os títulos da própria agenda", (await titulos(c1.cliente)).length === 2);
+  confere("admin lê os títulos", (await titulos(gestor.cliente)).length === 2);
+  for (const [quem, cliente] of [["SDR", sdr.cliente], ["outra closer", c2.cliente], ["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+    confere(`${quem} não lê os títulos da agenda`, !(await titulos(cliente)).length);
+  }
+  const { data: bloq } = await c1.cliente.from("bloqueios").select("motivo, google_evento_id").eq("closer_id", c1.perfilId);
+  confere("bloqueio feito no Google aparece na Central", bloq?.length === 1 && bloq[0].google_evento_id === "bloq");
+  await servico.rpc("gravar_leitura_google", leitura([]));
+  const { data: semBloq } = await servico.from("bloqueios").select("id").eq("closer_id", c1.perfilId);
+  confere("bloqueio apagado no Google sai da Central", !semBloq?.length);
+
+  const { data: lead, error: agendou } = await sdr.cliente.rpc("agendar_call", {
+    p_lead: null, p_nome: `${MARCA} lead G`, p_whatsapp: "1", p_instagram: "", p_email: "", p_origem: "seguidor",
+    p_perfil: "", p_observacao: "", p_closer: c1.perfilId, p_inicio: as("14:00"),
+  });
+  confere("SDR agenda com a closer conectada", !agendou);
+  for (const [quem, cliente] of [["closer", c1.cliente], ["admin", gestor.cliente]]) {
+    const { error } = await cliente.rpc("aplicar_google", { p_lead: lead, p_acao: "realizada", p_inicio: null });
+    confere(`${quem} logado não aplica mudança "do Google"`, Boolean(error));
+  }
+  const status = async () => (await servico.from("leads").select("status").eq("id", lead).single()).data?.status;
+  await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "nao_compareceu", p_inicio: null });
+  confere("# no Google marca não compareceu", (await status()) === "noshow");
+  await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "voltou", p_inicio: null });
+  confere("tirar o # devolve a call", (await status()) === "agendado");
+  await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "realizada", p_inicio: null });
+  confere("Realizada automática", (await status()) === "realizada");
+  const { data: hist } = await c1.cliente.from("lead_eventos").select("detalhe").eq("lead_id", lead).eq("tipo", "status");
+  confere("histórico guarda que veio do Google", hist?.some((e) => e.detalhe?.origem === "google") && hist?.some((e) => e.detalhe?.origem === "automatico"));
+  const { data: deNovo } = await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "nao_compareceu", p_inicio: null });
+  confere("Google não mexe em call que já saiu de Agendado", deNovo === false && (await status()) === "realizada");
+
+  await servico.from("leads").update({ meet_link: "https://meet.google.com/teste" }).eq("id", lead);
+  const { data: daSdr } = await sdr.cliente.from("leads").select("meet_link").eq("id", lead).single();
+  confere("SDR vê o link do Meet da própria call", daSdr?.meet_link === "https://meet.google.com/teste");
+}
+
 try {
   await limpar();
   await testar();
@@ -963,6 +1048,8 @@ try {
   await testarLeads();
   await limpar();
   await testarAgenda();
+  await limpar();
+  await testarGoogle();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

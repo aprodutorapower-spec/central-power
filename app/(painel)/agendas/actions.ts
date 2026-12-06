@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { acertarCalls } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { instanteDeBrasilia, mensagemDeErro } from "@/lib/vendas";
 
@@ -50,6 +51,8 @@ export async function remanejar(closer: string): Promise<Resultado> {
   const { data, error } = await sessao.supabase.rpc("remanejar_calls", { p_closer: closer });
   if (error) return { erro: mensagemDeErro(error) };
   const { movidas = 0, devolvidas = 0 } = (data ?? {}) as { movidas?: number; devolvidas?: number };
+  // O evento sai da agenda Google antiga e entra na nova (se ela estiver conectada).
+  await acertarCalls();
   revalidatePath("/prospeccao", "layout");
   pronto("");
   // O alerta some depois de remanejar: o resultado vai para o topo da página.

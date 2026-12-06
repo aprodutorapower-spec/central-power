@@ -20,6 +20,7 @@ export const ROTINAS = {
   berry: "da Berry",
   meta: "do Meta Ads",
   avisos: "de avisos no Asana",
+  google: "da Google Agenda das closers",
 } as const;
 export type NomeRotina = keyof typeof ROTINAS;
 export type Rotina = { nome: string; ultima_execucao: string };

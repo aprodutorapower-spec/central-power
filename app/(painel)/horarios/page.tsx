@@ -2,10 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { DURACAO_PADRAO, INTERVALO_PADRAO, type Faixa } from "@/lib/agenda-closers";
 import { hoje, somarDias } from "@/lib/datas";
+import { googleConfigurado } from "@/lib/google";
+import { lidaHa } from "@/lib/google-regras";
+import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
 import { Bloqueios, EditorDeHorarios } from "./editor";
+import { ConexaoGoogle, type EstadoGoogle } from "./google";
 
 const SEMANA_DIAS = 6;
 
@@ -20,14 +24,48 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
 
   const { pessoas } = await equipeDeVendas(supabase, admin);
   const closers = pessoas.filter((p) => p.papel === "closer");
-  const alvoId = admin ? (typeof params.closer === "string" ? params.closer : "") : perfil.id;
+  // Admin que atende calls abre a própria agenda sem ?closer=.
+  const alvoId = admin
+    ? typeof params.closer === "string"
+      ? params.closer
+      : closers.some((c) => c.id === perfil.id)
+        ? perfil.id
+        : ""
+    : perfil.id;
   const alvo = closers.find((c) => c.id === alvoId);
   if (!alvo) {
     if (admin) redirect("/agendas");
     redirect("/");
   }
 
+  const propria = alvo.id === perfil.id;
+  // Agenda do Google lida há mais de 1 minuto: lê de novo antes de mostrar.
+  await atualizarAgendas([alvo.id]);
+
   const dia = hoje();
+  const fimDaSemana = `${somarDias(dia, SEMANA_DIAS)}T23:59:59-03:00`;
+  const [{ data: situacoes }, { data: doGoogle }] = await Promise.all([
+    supabase.rpc("situacao_google"),
+    supabase
+      .from("eventos_google")
+      .select("evento_id, inicio, fim, titulo, tipo")
+      .eq("closer_id", alvo.id)
+      .in("tipo", ["compromisso", "livre"])
+      .gte("fim", diasAtras(0))
+      .lte("inicio", fimDaSemana)
+      .order("inicio"),
+  ]);
+  const situacao = ((situacoes ?? []) as { perfil_id: string; lido_em: string | null; erro: string | null; reconectar: boolean }[])
+    .find((g) => g.perfil_id === alvo.id);
+  const estadoGoogle: EstadoGoogle = !googleConfigurado()
+    ? "nao-configurado"
+    : !situacao
+      ? "desconectada"
+      : situacao.reconectar
+        ? "caiu"
+        : "conectada";
+  const agora = new Date(diasAtras(0));
+
   const [{ data: config }, { data: faixas }, { data: bloqueios }, { data: ausencias }, { data: calls }] =
     await Promise.all([
       supabase.from("agenda_closer").select("duracao_min, intervalo_min").eq("perfil_id", alvo.id).maybeSingle(),
@@ -46,11 +84,11 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         .order("de"),
       supabase
         .from("leads")
-        .select("id, nome, inicio")
+        .select("id, nome, inicio, meet_link")
         .eq("closer_id", alvo.id)
         .eq("status", "agendado")
         .gte("inicio", `${dia}T00:00:00-03:00`)
-        .lte("inicio", `${somarDias(dia, SEMANA_DIAS)}T23:59:59-03:00`)
+        .lte("inicio", fimDaSemana)
         .order("inicio"),
     ]);
 
@@ -72,6 +110,15 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         As SDRs só conseguem marcar call nos horários que saem destas faixas. Sem nenhuma faixa
         salva, vale segunda a sexta das 9h às 19h.
       </p>
+
+      <ConexaoGoogle
+        closer={alvo.id}
+        propria={propria}
+        estado={estadoGoogle}
+        lida={lidaHa(situacao?.lido_em ?? null, agora)}
+        erro={situacao?.reconectar ? null : (situacao?.erro ?? null)}
+        aviso={typeof params.google === "string" ? params.google : null}
+      />
 
       {ausencias?.length ? (
         <section className="mt-6 rounded-xl border border-atencao/50 bg-cartao p-4 text-sm">
@@ -103,13 +150,49 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         }))}
       />
 
+      {estadoGoogle === "conectada" ? (
+        <section className="mt-10">
+          <h2 className="font-semibold">Da Google Agenda nos próximos 7 dias</h2>
+          <p className="text-sm text-apagado">
+            Compromissos deixam o horário ocupado; LIVRE abre horário extra. Os títulos só {propria ? "você" : "ela"} e o admin
+            veem.
+          </p>
+          {doGoogle?.length ? (
+            <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+              {doGoogle.map((e) => (
+                <li key={e.evento_id} className="flex justify-between gap-4 p-3">
+                  <span className={e.tipo === "livre" ? "text-ok" : ""}>
+                    {e.tipo === "livre" ? "LIVRE (horário extra)" : e.titulo || "Compromisso sem título"}
+                  </span>
+                  <span className="shrink-0 text-apagado">
+                    {formatarQuando(e.inicio)} até {formatarQuando(e.fim).split(", ")[1]}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-apagado">Nada na agenda além das calls.</p>
+          )}
+        </section>
+      ) : null}
+
       <section className="mt-10">
         <h2 className="font-semibold">Calls marcadas nos próximos 7 dias</h2>
         {calls?.length ? (
           <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
             {calls.map((c) => (
               <li key={c.id} className="flex justify-between gap-4 p-3">
-                <span>{c.nome}</span>
+                <span>
+                  {c.nome}
+                  {c.meet_link ? (
+                    <>
+                      {" · "}
+                      <a href={c.meet_link} target="_blank" rel="noreferrer" className="text-power-claro underline">
+                        Meet
+                      </a>
+                    </>
+                  ) : null}
+                </span>
                 <span className="text-apagado">{formatarQuando(c.inicio)}</span>
               </li>
             ))}

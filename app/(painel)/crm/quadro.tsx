@@ -264,6 +264,16 @@ function Ficha({
             {formatarQuando(lead.inicio)}
             {lead.closer ? ` com ${lead.closer}` : ""}
           </dd>
+          {lead.meet_link ? (
+            <>
+              <dt className="text-apagado">Meet</dt>
+              <dd>
+                <a href={lead.meet_link} target="_blank" rel="noreferrer" className="break-all underline">
+                  {lead.meet_link.replace("https://", "")}
+                </a>
+              </dd>
+            </>
+          ) : null}
           <dt className="text-apagado">Origem</dt>
           <dd>
             {nomeDaOrigem(lead.origem)}

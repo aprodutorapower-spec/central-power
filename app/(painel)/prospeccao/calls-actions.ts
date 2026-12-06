@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { atualizarAgendas, refletirCall } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { instanteDeBrasilia, mensagemDeErro } from "@/lib/vendas";
 
@@ -36,6 +37,7 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
 
   let error;
   let aviso: string;
+  let marcada: string | null = null;
   if (semHorario) {
     if (lead) return { erro: "Esse lead já está com você. Use Minhas calls." };
     const quando = texto(f, "retomar_dia") && texto(f, "retomar_hora")
@@ -47,6 +49,8 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
     const closer = texto(f, "closer");
     const inicio = texto(f, "inicio");
     if (!closer || !inicio) return { erro: "Escolha um horário." };
+    // Confere a agenda Google da closer agora (compromisso novo ocupa o horário).
+    await atualizarAgendas([closer], 0.5);
     if (remarcar && lead) {
       ({ error } = await supabase.rpc("remarcar_call", {
         p_lead: lead,
@@ -55,17 +59,22 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
         p_motivo: texto(f, "motivo"),
       }));
       aviso = "remarcada";
+      marcada = lead;
     } else {
-      ({ error } = await supabase.rpc("agendar_call", {
+      let id;
+      ({ data: id, error } = await supabase.rpc("agendar_call", {
         p_lead: lead,
         ...dadosDoLead,
         p_closer: closer,
         p_inicio: inicio,
       }));
       aviso = "agendada";
+      marcada = id ? String(id) : null;
     }
   }
   if (error) return { erro: mensagemDeErro(error) };
+  // Evento na agenda Google da closer, com Meet (se ela estiver conectada).
+  if (marcada) await refletirCall(marcada);
 
   revalidatePath("/prospeccao", "layout");
   redirect(`/prospeccao/calls?ok=${aviso}`);
@@ -120,6 +129,7 @@ export async function reservar(_anterior: Resultado, f: FormData): Promise<Resul
   const inicio = texto(f, "inicio");
   if (!closer || !inicio) return { erro: "Escolha um horário para reservar." };
   if (!texto(f, "nome")) return { erro: "Escreva o nome do lead para reservar." };
+  await atualizarAgendas([closer], 0.5);
   const { error } = await sessao.supabase.rpc("reservar_horario", {
     p_closer: closer,
     p_inicio: inicio,

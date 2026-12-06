@@ -216,7 +216,10 @@ export function Bloqueios({
   return (
     <section className="mt-10">
       <h2 className="font-semibold">Bloquear horário</h2>
-      <p className="text-sm text-apagado">Para tirar um horário de um dia só (consulta, compromisso).</p>
+      <p className="text-sm text-apagado">
+        Para tirar um horário de um dia só (consulta, compromisso). Com a Google Agenda conectada, o bloqueio
+        também vira um evento &quot;Bloqueado&quot; lá, e o que for bloqueado direto no Google aparece aqui.
+      </p>
       <form action={acao} className="mt-3 grid gap-2 rounded-xl border border-borda bg-cartao p-4 sm:grid-cols-[1.2fr_1fr_1fr_1.5fr_auto]">
         <input type="hidden" name="closer" value={closer} />
         <input name="dia" type="date" required min={hoje} defaultValue={somarDias(hoje, 1)} aria-label="Dia" className={CAMPO} />

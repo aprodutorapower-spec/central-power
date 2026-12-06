@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refletirCall } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro, numeroBR, textoDoEvento } from "@/lib/vendas";
 import { equipeDeVendas } from "../dados-vendas";
@@ -27,6 +28,8 @@ export async function mudarStatus(lead: string, status: string): Promise<Resulta
   if (!sessao) return { erro: "Sem permissão." };
   const { error } = await sessao.supabase.rpc("mudar_status_lead", { p_lead: lead, p_status: status });
   if (error) return { erro: mensagemDeErro(error) };
+  // Na agenda Google: "#" no título se não compareceu; Remarcar tira o evento.
+  await refletirCall(lead);
   return pronto("Status atualizado.");
 }
 
@@ -44,6 +47,7 @@ export async function registrarVenda(_anterior: Resultado, f: FormData): Promise
     p_referido: f.get("referido") === "sim",
   });
   if (error) return { erro: mensagemDeErro(error) };
+  await refletirCall(texto(f, "lead"));
   return pronto("Venda registrada.");
 }
 
@@ -58,6 +62,8 @@ export async function marcarPerdido(_anterior: Resultado, f: FormData): Promise<
     p_zoom: f.get("zoom") === "sim",
   });
   if (error) return { erro: mensagemDeErro(error) };
+  // Perdido antes da call libera o horário na agenda Google.
+  await refletirCall(texto(f, "lead"));
   return pronto("Marcado como perdido.");
 }
 
@@ -93,7 +99,13 @@ export async function historicoDoLead(lead: string): Promise<LinhaDoHistorico[]>
   ]);
   return (data ?? []).map((e) => ({
     quando: e.criado_em,
-    quem: e.quem ? (nomes[e.quem] ?? "") : "",
+    quem: e.quem
+      ? (nomes[e.quem] ?? "")
+      : e.detalhe?.origem === "google"
+        ? "Google Agenda"
+        : e.detalhe?.origem === "automatico"
+          ? "Automático"
+          : "",
     texto: textoDoEvento(e, nomes),
   }));
 }

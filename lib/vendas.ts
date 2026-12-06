@@ -208,7 +208,7 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
     case "remarcou":
       return `Remarcada de ${quando(d.de_inicio)} para ${quando(d.inicio)} com ${nome(d.closer_id)}${
         d.motivo ? ` (${d.motivo})` : ""
-      }`;
+      }${d.origem === "google" ? ", pela Google Agenda" : ""}`;
     case "aceitou":
       return "Aceitou a call, sem horário";
     case "desistiu":
@@ -224,7 +224,13 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
     case "perdido":
       return `Perdido${d.followup ? ` (reaquecer: ${d.followup})` : ""}`;
     default:
-      return `${nomeDoStatus(e.de_status)} → ${nomeDoStatus(e.para_status)}`;
+      return `${nomeDoStatus(e.de_status)} → ${nomeDoStatus(e.para_status)}${
+        d.origem === "google"
+          ? " (pela Google Agenda)"
+          : d.origem === "automatico"
+            ? " (sozinha, 2 horas depois da call)"
+            : ""
+      }`;
   }
 }
 

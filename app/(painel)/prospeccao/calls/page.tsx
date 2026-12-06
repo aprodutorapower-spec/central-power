@@ -135,6 +135,16 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
       <Secao titulo="Próximas calls" vazio="Nenhuma call marcada.">
         {proximas.map((l) => (
           <Linha key={l.id} lead={l} detalhe={`${formatarQuando(l.inicio)} com ${closer(l)}`}>
+            {l.meet_link ? (
+              <a
+                href={l.meet_link}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+              >
+                Link do Meet
+              </a>
+            ) : null}
             <Link
               href={`/prospeccao/agendar?lead=${l.id}&remarcar=sim`}
               className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
