@@ -52,6 +52,12 @@ async function limpar() {
   const { data: daMarca } = await servico.from("perfis").select("id").like("nome", `${MARCA}%`);
   const ids = (daMarca ?? []).map((p) => p.id);
   if (ids.length) {
+    const lista = `(${ids.join(",")})`;
+    await servico.from("pedidos_condicao").delete().in("closer_id", ids);
+    await servico
+      .from("leads")
+      .delete()
+      .or(`sdr_id.in.${lista},sdr_origem_id.in.${lista},closer_id.in.${lista}`);
     await servico.from("toques").delete().in("sdr_id", ids);
     await servico.from("checklist_marcas").delete().in("sdr_id", ids);
   }
@@ -436,11 +442,12 @@ async function testar() {
   confere("admin lê os perfis de todos", perfisDoAdmin?.length === 3);
 }
 
-// Parcerias, etapa A: toques e checklist das SDRs, leitura do gerente.
+// Parcerias, etapa A: toques e checklist das SDRs, leitura do admin.
 async function testarEquipeDeVendas() {
   const sdr1 = await criarPessoa("SDR1", "sdr");
   const sdr2 = await criarPessoa("SDR2", "sdr");
-  const gerente = await criarPessoa("GERENTE", "gerente");
+  const gestor = await criarPessoa("ADMV", "admin");
+  const closer = await criarPessoa("CLOSER", "closer");
   const estrategista = await criarPessoa("EST", "estrategista");
   const anonimo = createClient(URL, ANON, semSessao);
 
@@ -469,10 +476,10 @@ async function testarEquipeDeVendas() {
     .insert({ sdr_id: estrategista.perfilId, tipo: "fria" });
   confere("estrategista não registra toque", Boolean(toqueDoEstrategista));
 
-  const { error: toqueDoGerente } = await gerente.cliente
+  const { error: toqueDaCloser } = await closer.cliente
     .from("toques")
-    .insert({ sdr_id: gerente.perfilId, tipo: "fria" });
-  confere("gerente não registra toque", Boolean(toqueDoGerente));
+    .insert({ sdr_id: closer.perfilId, tipo: "fria" });
+  confere("closer não registra toque", Boolean(toqueDaCloser));
 
   // Em gravações separadas: em lote, a linha sem data iria com a data vazia.
   await servico.from("toques").insert({ sdr_id: sdr2.perfilId, tipo: "quente" });
@@ -500,15 +507,15 @@ async function testarEquipeDeVendas() {
     .select("id");
   confere("SDR não desfaz toque de outro dia", !apagouAntigo?.length);
 
-  const { data: doGerente } = await gerente.cliente
+  const { data: doGestor } = await gestor.cliente
     .from("toques")
     .select("sdr_id")
     .in("sdr_id", [sdr1.perfilId, sdr2.perfilId]);
-  confere("gerente lê os toques de todas as SDRs", doGerente?.length === 3);
+  confere("admin lê os toques de todas as SDRs", doGestor?.length === 3);
 
-  const { data: resumo } = await gerente.cliente.rpc("resumo_toques", { p_desde: "2026-01-01" });
+  const { data: resumo } = await gestor.cliente.rpc("resumo_toques", { p_desde: "2026-01-01" });
   confere(
-    "gerente lê o histórico somado",
+    "admin lê o histórico somado",
     (resumo ?? []).filter((r) => [sdr1.perfilId, sdr2.perfilId].includes(r.sdr_id)).length === 3,
   );
   const { data: resumoSdr } = await sdr2.cliente.rpc("resumo_toques", { p_desde: "2026-01-01" });
@@ -517,7 +524,11 @@ async function testarEquipeDeVendas() {
     (resumoSdr ?? []).every((r) => r.sdr_id === sdr2.perfilId) && resumoSdr?.length === 1,
   );
 
-  for (const [quem, cliente] of [["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+  for (const [quem, cliente] of [
+    ["estrategista", estrategista.cliente],
+    ["closer", closer.cliente],
+    ["sem login", anonimo],
+  ]) {
     const { data } = await cliente.from("toques").select("id");
     confere(`${quem} não lê toques`, !data?.length);
   }
@@ -550,36 +561,39 @@ async function testarEquipeDeVendas() {
   const { data: checklistSdr2 } = await sdr2.cliente.from("checklist_marcas").select("item");
   confere("SDR não lê o checklist de outra", !checklistSdr2?.length);
 
-  const { data: checklistGerente } = await gerente.cliente
+  const { data: checklistGestor } = await gestor.cliente
     .from("checklist_marcas")
     .select("item")
     .eq("sdr_id", sdr1.perfilId);
-  confere("gerente lê o checklist das SDRs", checklistGerente?.length === 1);
+  confere("admin lê o checklist das SDRs", checklistGestor?.length === 1);
 
   // Perfis e experts
   const { data: perfisSdr } = await sdr1.cliente.from("perfis").select("id");
   confere("SDR lê só o próprio perfil", perfisSdr?.length === 1 && perfisSdr[0].id === sdr1.perfilId);
 
-  const { data: perfisGerente } = await gerente.cliente
-    .from("perfis")
-    .select("id, papel")
-    .like("nome", `${MARCA}%`);
+  const { data: perfisCloser } = await closer.cliente.from("perfis").select("id");
+  confere("closer lê só o próprio perfil", perfisCloser?.length === 1 && perfisCloser[0].id === closer.perfilId);
+
+  const { data: equipe } = await sdr1.cliente.rpc("equipe_vendas");
   confere(
-    "gerente lê a equipe de vendas, não os estrategistas",
-    perfisGerente?.length === 3 && perfisGerente.every((p) => p.papel !== "estrategista"),
+    "SDR recebe só nome e papel da equipe de vendas",
+    (equipe ?? []).some((p) => p.id === closer.perfilId) &&
+      (equipe ?? []).every((p) => ["sdr", "closer"].includes(p.papel) && !("email" in p)),
   );
+  const { data: equipeDoEst } = await estrategista.cliente.rpc("equipe_vendas");
+  confere("estrategista não recebe a equipe de vendas", !equipeDoEst?.length);
 
   const { error: expertDaSdr } = await sdr1.cliente
     .from("experts")
     .insert({ nome: `${MARCA} expert da SDR`, estrategista_id: sdr1.perfilId });
   confere("SDR não cadastra expert", Boolean(expertDaSdr));
 
-  const { data: virouGerente } = await sdr1.cliente
+  const { data: virouAdmin } = await sdr1.cliente
     .from("perfis")
-    .update({ papel: "gerente" })
+    .update({ papel: "admin" })
     .eq("id", sdr1.perfilId)
     .select("id");
-  confere("SDR não muda o próprio papel", !virouGerente?.length);
+  confere("SDR não muda o próprio papel", !virouAdmin?.length);
 
   // Acesso desativado corta na hora.
   await servico.from("perfis").update({ ativo: false }).eq("id", sdr2.perfilId);
@@ -593,11 +607,181 @@ async function testarEquipeDeVendas() {
   );
 }
 
+// Parcerias, etapa B: leads, quadro da closer, venda, perdido e ofertas.
+async function testarLeads() {
+  const sdr1 = await criarPessoa("SDR1", "sdr");
+  const sdr2 = await criarPessoa("SDR2", "sdr");
+  const closer1 = await criarPessoa("CLOSER1", "closer");
+  const closer2 = await criarPessoa("CLOSER2", "closer");
+  const gestor = await criarPessoa("ADMV", "admin");
+  const estrategista = await criarPessoa("EST", "estrategista");
+  const anonimo = createClient(URL, ANON, semSessao);
+  const daqui = (horas) => new Date(Date.now() + horas * 3_600_000).toISOString();
+  const codigo = (error) => error?.message ?? "";
+  const novo = (closer, inicio, nome = `${MARCA} lead`) => ({
+    p_lead: null, p_nome: nome, p_whatsapp: "(11) 90000-0000", p_instagram: "", p_email: "lead@example.com",
+    p_origem: "seguidor", p_perfil: "", p_observacao: "", p_closer: closer, p_inicio: inicio,
+  });
+
+  const { data: l1, error: e1 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(3)));
+  confere("SDR agenda call com closer ativa", !e1 && Boolean(l1));
+
+  const { error: cedo } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(1)));
+  confere("banco recusa call com menos de 2 horas", codigo(cedo).includes("ANTECEDENCIA"));
+  const { error: ocupado } = await sdr2.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(3.5)));
+  confere("banco recusa horário ocupado da closer", codigo(ocupado).includes("HORARIO_OCUPADO"));
+  const { error: naoCloser } = await sdr1.cliente.rpc("agendar_call", novo(sdr2.perfilId, daqui(5)));
+  confere("banco recusa agendar com quem não é closer", codigo(naoCloser).includes("CLOSER_INVALIDA"));
+  for (const [quem, cliente] of [["closer", closer1.cliente], ["estrategista", estrategista.cliente], ["sem login", anonimo]]) {
+    const { error } = await cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(8)));
+    confere(`${quem} não agenda call`, Boolean(error));
+  }
+
+  const { data: agendamentos } = await servico
+    .from("toques")
+    .select("id")
+    .eq("sdr_id", sdr1.perfilId)
+    .eq("tipo", "agendamento");
+  confere("agendamento conta para a SDR", agendamentos?.length === 1);
+
+  const ve = async (cliente) => ((await cliente.from("leads").select("id").eq("id", l1)).data ?? []).length === 1;
+  confere("SDR dona lê o lead", await ve(sdr1.cliente));
+  confere("closer da call lê o lead", await ve(closer1.cliente));
+  confere("admin lê o lead", await ve(gestor.cliente));
+  confere("outra SDR não lê o lead", !(await ve(sdr2.cliente)));
+  confere("outra closer não lê o lead", !(await ve(closer2.cliente)));
+  confere("estrategista não lê o lead", !(await ve(estrategista.cliente)));
+  confere("sem login não lê o lead", !(await ve(anonimo)));
+
+  const { data: mexeu } = await sdr1.cliente.from("leads").update({ status: "venda" }).eq("id", l1).select("id");
+  const { error: inseriu } = await sdr1.cliente.from("leads").insert({
+    nome: "x", whatsapp: "1", origem: "seguidor", sdr_id: sdr1.perfilId, sdr_origem_id: sdr1.perfilId, status: "aceitou",
+  });
+  confere("ninguém grava lead direto, só pelas funções", !mexeu?.length && Boolean(inseriu));
+
+  const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(daqui(3)));
+  const { data: ocupados } = await sdr2.cliente.rpc("horarios_ocupados", { p_dia: dia });
+  confere(
+    "outra SDR vê o horário ocupado, sem dados do lead",
+    (ocupados ?? []).some((o) => o.closer_id === closer1.perfilId) &&
+      (ocupados ?? []).every((o) => Object.keys(o).sort().join() === "closer_id,inicio"),
+  );
+  const { data: ocupadosEst } = await estrategista.cliente.rpc("horarios_ocupados", { p_dia: dia });
+  confere("estrategista não vê horários das closers", !ocupadosEst?.length);
+
+  const { error: remarcouAlheio } = await sdr2.cliente.rpc("remarcar_call", {
+    p_lead: l1, p_closer: closer1.perfilId, p_inicio: daqui(6), p_motivo: "",
+  });
+  confere("outra SDR não remarca", codigo(remarcouAlheio).includes("LEAD_INVALIDO"));
+  const { error: remarcou } = await sdr1.cliente.rpc("remarcar_call", {
+    p_lead: l1, p_closer: closer1.perfilId, p_inicio: daqui(6), p_motivo: "pediu",
+  });
+  confere("SDR dona remarca antes do horário", !remarcou);
+
+  const { error: statusAlheio } = await closer2.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "realizada" });
+  confere("outra closer não move o lead", codigo(statusAlheio).includes("LEAD_INVALIDO"));
+  const { error: statusSdr } = await sdr1.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "realizada" });
+  confere("SDR não move o lead no quadro", codigo(statusSdr).includes("SEM_PERMISSAO"));
+  const { error: vendaSemDados } = await closer1.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "venda" });
+  confere("venda não entra sem os dados da venda", codigo(vendaSemDados).includes("STATUS_INVALIDO"));
+  const { error: realizou } = await closer1.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "realizada" });
+  confere("closer move o próprio lead", !realizou);
+
+  const { data: condicoes } = await closer1.cliente
+    .from("oferta_condicoes")
+    .select("id, entrada, parcelas, valor_parcela")
+    .eq("ativa", true)
+    .eq("entrada", 4000);
+  const { error: vendeu } = await closer1.cliente.rpc("registrar_venda", {
+    p_lead: l1, p_condicao: condicoes?.[0]?.id ?? null, p_pedido: null, p_entrada_como: "PIX",
+    p_primeira_parcela: "2027-03-01", p_referido: false,
+  });
+  const { data: vendido } = await servico.from("leads").select("status, venda").eq("id", l1).single();
+  confere(
+    "venda copia a condição e marca venda cheia",
+    !vendeu && vendido?.status === "venda" && Number(vendido.venda.total) === 28000 && vendido.venda.cheia === true,
+  );
+
+  await closer1.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "contrato" });
+  const { data: saiuDaVenda } = await servico.from("leads").select("venda").eq("id", l1).single();
+  confere("ao sair de Venda fechada, os dados da venda somem", saiuDaVenda?.venda === null);
+
+  const { data: motivos } = await closer1.cliente.from("motivos_perda").select("id").order("ordem");
+  const { error: semFollow } = await closer1.cliente.rpc("marcar_perdido", {
+    p_lead: l1, p_motivo: motivos?.[2]?.id, p_obs: "", p_followup: "", p_zoom: false,
+  });
+  confere("perdido exige quando reaquecer", codigo(semFollow).includes("FOLLOWUP"));
+  const { error: perdeu } = await closer1.cliente.rpc("marcar_perdido", {
+    p_lead: l1, p_motivo: motivos?.[2]?.id, p_obs: "sem dinheiro", p_followup: "1 semana", p_zoom: true,
+  });
+  const { data: perdido } = await servico.from("leads").select("perda_retomar_em").eq("id", l1).single();
+  confere("perdido guarda a data de reaquecer", !perdeu && Boolean(perdido?.perda_retomar_em));
+
+  const { error: fichaCloser } = await closer1.cliente.rpc("salvar_ficha", {
+    p_lead: l1, p_nome: `${MARCA} lead`, p_whatsapp: "1", p_instagram: "", p_email: "trocado@example.com",
+    p_proposta: 30000, p_obs_closer: "anotação",
+  });
+  const { data: ficha } = await servico.from("leads").select("email, proposta").eq("id", l1).single();
+  confere("closer salva proposta, mas não troca o e-mail do convite", !fichaCloser && ficha?.email === "lead@example.com" && Number(ficha?.proposta) === 30000);
+
+  // Aceitou sem agenda, transferência e desistência.
+  const { data: l2 } = await sdr1.cliente.rpc("registrar_aceite", {
+    p_nome: `${MARCA} aceite`, p_whatsapp: "2", p_instagram: "", p_email: "", p_origem: "lista_fria",
+    p_perfil: "arthur", p_observacao: "", p_retomar_em: daqui(24),
+  });
+  confere("closer não vê lead sem agenda", !(await closer1.cliente.from("leads").select("id").eq("id", l2)).data?.length);
+  const { error: transferiu } = await sdr1.cliente.rpc("transferir_lead", { p_lead: l2, p_para: sdr2.perfilId, p_recado: "é teu" });
+  confere("SDR transfere o lead", !transferiu);
+  const { error: mexeuDepois } = await sdr1.cliente.rpc("mudar_retomar", { p_lead: l2, p_quando: daqui(48) });
+  confere("depois de transferir, quem mexe é a nova SDR", codigo(mexeuDepois).includes("LEAD_INVALIDO"));
+  const { error: desistiu } = await sdr2.cliente.rpc("marcar_desistencia", { p_lead: l2, p_motivo: motivos?.[0]?.id });
+  confere("nova SDR marca a desistência", !desistiu);
+
+  // Ofertas e pedido de condição.
+  const { data: ofertasSdr } = await sdr1.cliente.from("ofertas").select("id");
+  confere("SDR não lê ofertas", !ofertasSdr?.length);
+  const { data: ofertasEst } = await estrategista.cliente.from("ofertas").select("id");
+  confere("estrategista não lê ofertas", !ofertasEst?.length);
+  const { data: ofertas } = await closer1.cliente.from("ofertas").select("id").order("ordem");
+  confere("closer lê as ofertas", (ofertas?.length ?? 0) >= 1);
+  const { data: editouOferta } = await closer1.cliente.from("ofertas").update({ nome: "x" }).eq("id", ofertas?.[0]?.id).select("id");
+  confere("closer não edita oferta", !editouOferta?.length);
+
+  const { data: pedido, error: pediu } = await closer1.cliente.rpc("pedir_condicao", {
+    p_oferta: ofertas?.[0]?.id, p_entrada: 5000, p_parcelas: 10, p_valor: 2000, p_meio: "PIX", p_motivo: "teste",
+  });
+  confere("closer pede condição especial", !pediu && Boolean(pedido));
+  const { data: pedidoAlheio } = await closer2.cliente.from("pedidos_condicao").select("id").eq("id", pedido);
+  confere("outra closer não vê o pedido", !pedidoAlheio?.length);
+  const { error: decidiuSozinha } = await closer1.cliente.rpc("decidir_pedido", { p_pedido: pedido, p_decisao: "aprovado_unico" });
+  confere("closer não aprova o próprio pedido", codigo(decidiuSozinha).includes("SEM_PERMISSAO"));
+  const { error: aprovou } = await gestor.cliente.rpc("decidir_pedido", { p_pedido: pedido, p_decisao: "aprovado_unico" });
+  confere("admin aprova o pedido", !aprovou);
+
+  const { data: l3 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, daqui(9), `${MARCA} lead 3`));
+  const { error: vendaPedido } = await closer1.cliente.rpc("registrar_venda", {
+    p_lead: l3, p_condicao: null, p_pedido: pedido, p_entrada_como: "PIX", p_primeira_parcela: "2027-01-10", p_referido: true,
+  });
+  const { data: usado } = await servico.from("pedidos_condicao").select("status").eq("id", pedido).single();
+  confere("venda com a condição aprovada gasta o pedido", !vendaPedido && usado?.status === "usado");
+
+  const { data: historico } = await closer1.cliente.from("lead_eventos").select("tipo").eq("lead_id", l1);
+  const { data: historicoAlheio } = await closer2.cliente.from("lead_eventos").select("tipo").eq("lead_id", l1);
+  confere("histórico só para quem vê o lead", (historico?.length ?? 0) >= 5 && !historicoAlheio?.length);
+
+  await servico.from("perfis").update({ ativo: false }).eq("id", closer1.perfilId);
+  const { data: leadsDesativada } = await closer1.cliente.from("leads").select("id");
+  const { error: statusDesativada } = await closer1.cliente.rpc("mudar_status_lead", { p_lead: l3, p_status: "contrato" });
+  confere("closer desativada não lê nem move leads", !leadsDesativada?.length && Boolean(statusDesativada));
+}
+
 try {
   await limpar();
   await testar();
   await limpar();
   await testarEquipeDeVendas();
+  await limpar();
+  await testarLeads();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

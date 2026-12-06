@@ -29,7 +29,6 @@ export function NovaPessoa() {
           </option>
           <option value="sdr">SDR</option>
           <option value="closer">Closer</option>
-          <option value="gerente">Gerente</option>
         </select>
         <button
           type="submit"

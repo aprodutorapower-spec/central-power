@@ -3,7 +3,7 @@ import { NOME_DO_PAPEL, PAPEIS_DA_EQUIPE } from "@/lib/papeis";
 import { obterSessao } from "@/lib/sessao";
 import { LinhaDaEquipe, NovaPessoa } from "./linha-da-equipe";
 
-const TITULO = { sdr: "SDRs", closer: "Closers", gerente: "Gerentes" } as const;
+const TITULO = { sdr: "SDRs", closer: "Closers" } as const;
 
 export default async function EquipePage() {
   const { supabase, perfil } = await obterSessao();
@@ -19,7 +19,7 @@ export default async function EquipePage() {
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-semibold">Equipe de vendas</h1>
       <p className="mt-2 text-sm text-apagado">
-        Quem vende as parcerias: SDRs, closers e gerente. Cada um só vê a própria
+        Quem vende as parcerias: SDRs e closers. Cada um só vê a própria
         parte. Adicione a pessoa com nome, e-mail e papel; depois defina a senha
         na linha dela e mande por WhatsApp. Quem sair da equipe é desativado: o
         acesso acaba na hora e o histórico fica guardado.

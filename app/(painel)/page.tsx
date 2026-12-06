@@ -14,19 +14,7 @@ export default async function InicioPage() {
   if (perfil.papel === "admin") return <VisaoGeral />;
   // Equipe de vendas: cada papel tem a própria tela inicial.
   if (perfil.papel === "sdr") redirect("/prospeccao");
-  if (perfil.papel === "gerente") redirect("/rotina");
-  if (perfil.papel !== "estrategista") {
-    return (
-      <div className="mx-auto max-w-2xl rounded-xl border border-borda bg-cartao p-8">
-        <h1 className="text-xl font-semibold">Olá, {perfil.nome}</h1>
-        <p className="mt-2 text-sm text-apagado">
-          Seu acesso está liberado. A sua área na Central (agenda, calls e CRM) está
-          sendo montada e aparece aqui assim que ficar pronta.
-        </p>
-      </div>
-    );
-  }
-
+  if (perfil.papel === "closer") redirect("/crm");
   // O banco só devolve os lançamentos dos experts de quem está logado.
   const { hoje, itens } = await carregarPainel();
   const grupo = { id: perfil.id, nome: perfil.nome, itens, resumo: resumir(itens) };

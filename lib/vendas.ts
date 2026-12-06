@@ -1,0 +1,284 @@
+// Regras da venda das parcerias (vindas do Power Desk do Haron).
+// Os números de negócio que o banco também confere estão repetidos na
+// migration 20261206000001 (mudar nos dois lugares).
+//
+// Imports com ".ts" porque os testes rodam no Node puro (npm test).
+import { somarDias } from "./datas.ts";
+
+export const ANTECEDENCIA_MINUTOS = 120;
+export const LIMITE_AGENDAMENTOS_HORA = 30;
+// Call de 45 minutos + 15 de intervalo (vira configuração por closer na etapa C).
+export const MINUTOS_POR_CALL = 60;
+// Venda cheia: contrato (entrada + parcelas) a partir deste valor.
+export const VENDA_CHEIA = 28000;
+
+export const ORIGENS = [
+  ["seguidor", "Seguidor do Instagram"],
+  ["lista_fria", "Lista fria"],
+  ["grupo_whatsapp", "Grupo de WhatsApp"],
+  ["indicacao", "Indicação"],
+  ["formulario", "Formulário da página"],
+] as const;
+
+export const PERFIS_ORIGEM = [
+  ["eusouomac", "Eusouomac"],
+  ["arthur", "Arthur"],
+] as const;
+
+export const FOLLOWUPS = ["1 semana", "2 semanas", "1 mês", "2 meses", "não reaquecer"] as const;
+
+// Como a entrada foi paga (parcelas são sempre PIX ou boleto; cartão só na entrada).
+export const ENTRADA_COMO = ["PIX", "Boleto", "Cartão (até 12x)"] as const;
+
+// Grade de horários que a SDR vê ao agendar, até a agenda da etapa C chegar.
+export const PRIMEIRO_HORARIO = "08:00";
+export const ULTIMO_HORARIO = "21:00";
+export const PASSO_DA_GRADE_MINUTOS = 30;
+
+export const nomeDaOrigem = (id: string) => ORIGENS.find(([o]) => o === id)?.[1] ?? id;
+
+export type StatusGravado =
+  | "aceitou"
+  | "agendado"
+  | "realizada"
+  | "contrato"
+  | "venda"
+  | "noshow"
+  | "remarcar"
+  | "perdido"
+  | "desistiu";
+export type StatusLead = StatusGravado | "aguardando";
+
+export const NOME_STATUS: Record<StatusLead, string> = {
+  aceitou: "Aceitou sem agenda",
+  agendado: "Agendado",
+  aguardando: "Aguardando confirmação",
+  realizada: "Call realizada",
+  contrato: "Contrato enviado",
+  venda: "Venda fechada",
+  noshow: "Não compareceu",
+  remarcar: "Remarcar",
+  perdido: "Perdido",
+  desistiu: "Desistiu",
+};
+
+// Colunas do quadro da closer, na ordem.
+export const COLUNAS_CRM: StatusLead[] = [
+  "agendado",
+  "aguardando",
+  "realizada",
+  "contrato",
+  "venda",
+  "noshow",
+  "remarcar",
+  "perdido",
+];
+
+// O que a closer pode escolher em "Mudar status" ("aguardando" é automático).
+export const STATUS_DA_CLOSER: StatusGravado[] = [
+  "agendado",
+  "realizada",
+  "contrato",
+  "venda",
+  "noshow",
+  "remarcar",
+  "perdido",
+];
+
+// "Aguardando confirmação" não é gravado: é a call agendada cujo horário passou.
+export function statusEfetivo(status: string, inicio: string | null, agora: Date): StatusLead {
+  if (status === "agendado" && inicio && new Date(inicio) <= agora) return "aguardando";
+  return status as StatusLead;
+}
+
+type Condicao = { entrada: number; parcelas: number; valor_parcela: number };
+
+export function totalDaCondicao(c: Condicao) {
+  return Number(c.entrada) + Number(c.parcelas) * Number(c.valor_parcela);
+}
+
+export function ehVendaCheia(total: number) {
+  return total >= VENDA_CHEIA;
+}
+
+// Real sem centavos quando o valor é redondo (R$ 3.500), com centavos se houver.
+export function reais(valor: number) {
+  const v = Number(valor);
+  return v
+    .toLocaleString("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+      minimumFractionDigits: Number.isInteger(v) ? 0 : 2,
+      maximumFractionDigits: 2,
+    })
+    .replace(/\u00a0/g, " ");
+}
+
+export function textoDaCondicao(c: Condicao) {
+  const entrada = Number(c.entrada);
+  const parcelas = Number(c.parcelas);
+  if (!parcelas) return `${reais(entrada)} à vista`;
+  const parte = `${parcelas}x de ${reais(Number(c.valor_parcela))}`;
+  return entrada ? `Entrada de ${reais(entrada)} + ${parte}` : parte;
+}
+
+// Valor digitado no jeito brasileiro ("3.500", "3500,50", "R$ 8.000") para número.
+// Vazio ou inválido vira null.
+export function numeroBR(texto: string) {
+  const limpo = texto.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".");
+  if (!limpo) return null;
+  const n = Number(limpo);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Soma meses a um dia "AAAA-MM-DD"; dia 31 cai no último dia do mês mais curto.
+export function somarMeses(dia: string, meses: number) {
+  const [a, m, d] = dia.split("-").map(Number);
+  const alvo = new Date(Date.UTC(a, m - 1 + meses, 1));
+  const ultimo = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(d, ultimo));
+  return alvo.toISOString().slice(0, 10);
+}
+
+// Sugestão da 1ª parcela (a closer pode trocar na hora da venda):
+// sem carência, no dia da venda; com carência de N meses, N + 1 meses depois
+// (carência de 2 meses = 1ª parcela por volta do dia 91, o formato que mais fecha).
+// Sem parcelas (à vista), não há 1ª parcela.
+export function primeiraParcelaSugerida(diaVenda: string, carenciaMeses: number, parcelas: number) {
+  if (!parcelas) return null;
+  return carenciaMeses ? somarMeses(diaVenda, carenciaMeses + 1) : diaVenda;
+}
+
+// Data e hora digitadas (horário de Brasília) para o instante gravado no banco.
+export function instanteDeBrasilia(data: string, hora: string) {
+  return new Date(`${data}T${hora}:00-03:00`).toISOString();
+}
+
+const DIA_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// "Seg 07/12, 14:00" no horário de Brasília.
+export function formatarQuando(instante: string | null) {
+  if (!instante) return "sem horário";
+  const partes = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(instante));
+  const p = (t: string) => partes.find((x) => x.type === t)?.value ?? "";
+  const dia = `${p("year")}-${p("month")}-${p("day")}`;
+  const semana = DIA_SEMANA[new Date(`${dia}T12:00:00Z`).getUTCDay()];
+  return `${semana} ${p("day")}/${p("month")}, ${p("hour")}:${p("minute")}`;
+}
+
+// Horários da grade de um dia ("08:00", "08:30", ... "21:00").
+export function gradeDeHorarios() {
+  const [hi, mi] = PRIMEIRO_HORARIO.split(":").map(Number);
+  const [hf, mf] = ULTIMO_HORARIO.split(":").map(Number);
+  const lista: string[] = [];
+  for (let m = hi * 60 + mi; m <= hf * 60 + mf; m += PASSO_DA_GRADE_MINUTOS) {
+    lista.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  }
+  return lista;
+}
+
+export type SituacaoHorario = "livre" | "ocupado" | "passou";
+
+// Mesma regra do banco: menos de 2 horas de antecedência "passou"; outra call
+// da closer a menos de 60 minutos "ocupado". O banco confere de novo ao gravar.
+export function situacaoDoHorario(
+  dia: string,
+  hora: string,
+  ocupadosDaCloser: string[],
+  agora: Date,
+): SituacaoHorario {
+  const instante = new Date(instanteDeBrasilia(dia, hora)).getTime();
+  if (instante < agora.getTime() + ANTECEDENCIA_MINUTOS * 60_000) return "passou";
+  const perto = ocupadosDaCloser.some(
+    (o) => Math.abs(new Date(o).getTime() - instante) < MINUTOS_POR_CALL * 60_000,
+  );
+  return perto ? "ocupado" : "livre";
+}
+
+// Link para abrir a conversa; número brasileiro sem o 55 ganha o 55.
+export function linkDoWhatsapp(numero: string) {
+  const digitos = numero.replace(/\D/g, "");
+  return `https://wa.me/${digitos.length <= 11 ? `55${digitos}` : digitos}`;
+}
+
+// Sugestão de "retomar em": amanhã às 10h.
+export function retomarPadrao(hoje: string) {
+  return { data: somarDias(hoje, 1), hora: "10:00" };
+}
+
+type LeadDaSdr = { status: string; perda_retomar_em: string | null; retomar_em: string | null };
+
+// O que voltou para a SDR marcar de novo: não compareceu, remarcar, aceitou
+// sem agenda e perdido cujo follow-up chegou.
+export function voltouParaMarcar(lead: LeadDaSdr, hoje: string) {
+  if (lead.status === "noshow" || lead.status === "remarcar" || lead.status === "aceitou") return true;
+  return lead.status === "perdido" && lead.perda_retomar_em != null && lead.perda_retomar_em <= hoje;
+}
+
+type Evento = {
+  tipo: string;
+  de_status: string | null;
+  para_status: string | null;
+  detalhe: Record<string, unknown> | null;
+};
+
+const nomeDoStatus = (s: string | null) => (s ? (NOME_STATUS[s as StatusLead] ?? s) : "");
+
+// Uma linha do histórico do lead, em português.
+export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
+  const d = e.detalhe ?? {};
+  const nome = (id: unknown) => (typeof id === "string" ? (nomes[id] ?? "alguém") : "alguém");
+  const quando = (v: unknown) => (typeof v === "string" ? formatarQuando(v) : "");
+  switch (e.tipo) {
+    case "agendou":
+      return `Call agendada com ${nome(d.closer_id)} para ${quando(d.inicio)}`;
+    case "remarcou":
+      return `Remarcada de ${quando(d.de_inicio)} para ${quando(d.inicio)} com ${nome(d.closer_id)}${
+        d.motivo ? ` (${d.motivo})` : ""
+      }`;
+    case "aceitou":
+      return "Aceitou a call, sem horário";
+    case "desistiu":
+      return "Desistiu antes de marcar";
+    case "transferiu":
+      return `Transferido de ${nome(d.de)} para ${nome(d.para)}${d.recado ? `: "${d.recado}"` : ""}`;
+    case "venda":
+      return `Venda fechada: ${reais(Number(d.total))}`;
+    case "perdido":
+      return `Perdido${d.followup ? ` (reaquecer: ${d.followup})` : ""}`;
+    default:
+      return `${nomeDoStatus(e.de_status)} → ${nomeDoStatus(e.para_status)}`;
+  }
+}
+
+// Erros que o banco devolve, em português para a tela.
+const ERROS: Record<string, string> = {
+  SEM_PERMISSAO: "Você não tem permissão para isso.",
+  CLOSER_INVALIDA: "Escolha uma closer ativa.",
+  ANTECEDENCIA: "A call precisa ser marcada com pelo menos 2 horas de antecedência.",
+  LIMITE_HORA: "Limite de 30 agendamentos por hora atingido. Espere um pouco.",
+  HORARIO_OCUPADO: "Essa closer já tem call nesse horário. Escolha outro.",
+  NOME_WHATSAPP: "Nome e WhatsApp são obrigatórios.",
+  LEAD_INVALIDO: "Esse lead não pode ser alterado por você agora. Recarregue a página.",
+  STATUS_INVALIDO: "Status inválido.",
+  CONDICAO_INVALIDA: "Escolha a oferta e a condição.",
+  MOTIVO: "Escolha o motivo.",
+  FOLLOWUP: "Escolha quando reaquecer.",
+  SDR_INVALIDA: "Escolha outra SDR ativa.",
+  OFERTA: "Oferta inválida.",
+  PEDIDO: "Esse pedido já foi decidido.",
+  DECISAO: "Decisão inválida.",
+};
+
+export function mensagemDeErro(erro: { message?: string } | null | undefined) {
+  const codigo = Object.keys(ERROS).find((c) => erro?.message?.includes(c));
+  return codigo ? ERROS[codigo] : "Não foi possível salvar. Tente de novo.";
+}

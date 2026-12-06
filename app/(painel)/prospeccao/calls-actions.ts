@@ -1,0 +1,124 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { obterSessao } from "@/lib/sessao";
+import { instanteDeBrasilia, mensagemDeErro } from "@/lib/vendas";
+
+export type Resultado = { erro?: string; ok?: string };
+
+const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "").trim();
+
+async function daSdr() {
+  const sessao = await obterSessao();
+  return sessao.perfil?.papel === "sdr" ? sessao : null;
+}
+
+// Horários já ocupados das closers num dia (só closer e horário).
+export async function horariosOcupados(dia: string) {
+  const sessao = await daSdr();
+  if (!sessao || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return [];
+  const { data } = await sessao.supabase.rpc("horarios_ocupados", { p_dia: dia });
+  return (data ?? []) as { closer_id: string; inicio: string }[];
+}
+
+// Um formulário só para os três casos: lead novo, lead que voltou para marcar
+// e remarcação a pedido do lead. "Aceitou sem horário" grava sem closer.
+export async function agendar(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR agenda calls." };
+  const { supabase } = sessao;
+
+  const lead = texto(f, "lead") || null;
+  const remarcar = texto(f, "remarcar") === "sim";
+  const semHorario = texto(f, "modo") === "sem-horario";
+  const dadosDoLead = {
+    p_nome: texto(f, "nome"),
+    p_whatsapp: texto(f, "whatsapp"),
+    p_instagram: texto(f, "instagram"),
+    p_email: texto(f, "email"),
+    p_origem: texto(f, "origem") || "seguidor",
+    p_perfil: texto(f, "perfil"),
+    p_observacao: texto(f, "observacao"),
+  };
+
+  let error;
+  let aviso: string;
+  if (semHorario) {
+    if (lead) return { erro: "Esse lead já está com você. Use Minhas calls." };
+    const quando = texto(f, "retomar_dia") && texto(f, "retomar_hora")
+      ? instanteDeBrasilia(texto(f, "retomar_dia"), texto(f, "retomar_hora"))
+      : null;
+    ({ error } = await supabase.rpc("registrar_aceite", { ...dadosDoLead, p_retomar_em: quando }));
+    aviso = "aceite";
+  } else {
+    const closer = texto(f, "closer");
+    const dia = texto(f, "dia");
+    const hora = texto(f, "hora");
+    if (!closer) return { erro: "Escolha a closer." };
+    if (!dia || !hora) return { erro: "Escolha o dia e o horário." };
+    const inicio = instanteDeBrasilia(dia, hora);
+    if (remarcar && lead) {
+      ({ error } = await supabase.rpc("remarcar_call", {
+        p_lead: lead,
+        p_closer: closer,
+        p_inicio: inicio,
+        p_motivo: texto(f, "motivo"),
+      }));
+      aviso = "remarcada";
+    } else {
+      ({ error } = await supabase.rpc("agendar_call", {
+        p_lead: lead,
+        ...dadosDoLead,
+        p_closer: closer,
+        p_inicio: inicio,
+      }));
+      aviso = "agendada";
+    }
+  }
+  if (error) return { erro: mensagemDeErro(error) };
+
+  revalidatePath("/prospeccao", "layout");
+  redirect(`/prospeccao/calls?ok=${aviso}`);
+}
+
+export async function mudarRetomar(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR muda isso." };
+  const dia = texto(f, "dia");
+  const hora = texto(f, "hora") || "10:00";
+  if (!dia) return { erro: "Escolha o dia." };
+  const { error } = await sessao.supabase.rpc("mudar_retomar", {
+    p_lead: texto(f, "lead"),
+    p_quando: instanteDeBrasilia(dia, hora),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/prospeccao/calls");
+  return { ok: "Data de retomar salva." };
+}
+
+export async function desistir(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR muda isso." };
+  const { error } = await sessao.supabase.rpc("marcar_desistencia", {
+    p_lead: texto(f, "lead"),
+    p_motivo: texto(f, "motivo"),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  // O lead sai da lista em que estava: o aviso vai no topo da página.
+  revalidatePath("/prospeccao/calls");
+  redirect("/prospeccao/calls?ok=desistiu");
+}
+
+export async function transferir(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR transfere." };
+  const { error } = await sessao.supabase.rpc("transferir_lead", {
+    p_lead: texto(f, "lead"),
+    p_para: texto(f, "para"),
+    p_recado: texto(f, "recado"),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/prospeccao", "layout");
+  redirect("/prospeccao/calls?ok=transferido");
+}

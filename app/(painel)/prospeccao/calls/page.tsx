@@ -1,0 +1,176 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { hoje } from "@/lib/datas";
+import { obterSessao } from "@/lib/sessao";
+import {
+  formatarQuando,
+  linkDoWhatsapp,
+  NOME_STATUS,
+  statusEfetivo,
+  voltouParaMarcar,
+} from "@/lib/vendas";
+import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../../dados-vendas";
+import { AcoesDoAceite, Transferir } from "./acoes";
+
+const AVISOS: Record<string, string> = {
+  agendada: "Call agendada. Ela já aparece no CRM da closer.",
+  remarcada: "Call remarcada.",
+  aceite: "Aceite registrado. O lead está em \"Aceitaram sem agenda\".",
+  transferido: "Lead transferido. Ele agora aparece nas calls da outra SDR.",
+  desistiu: "Marcado como desistiu.",
+};
+// "Acompanhar" mostra só o que mudou nos últimos dias.
+const DIAS_ACOMPANHAR = 30;
+
+export default async function MinhasCallsPage({ searchParams }: PageProps<"/prospeccao/calls">) {
+  const { supabase, perfil } = await obterSessao();
+  if (perfil?.papel !== "sdr") redirect("/");
+  const { ok } = await searchParams;
+
+  const desde = diasAtras(DIAS_ACOMPANHAR);
+  const [{ pessoas, nomes }, { data }, { data: motivos }] = await Promise.all([
+    equipeDeVendas(supabase, false),
+    supabase
+      .from("leads")
+      .select(CAMPOS_LEAD)
+      .eq("sdr_id", perfil.id)
+      .or(`status.in.(aceitou,agendado,noshow,remarcar,perdido),atualizado_em.gte."${desde}"`)
+      .order("inicio", { ascending: true, nullsFirst: false }),
+    supabase.from("motivos_perda").select("id, texto").eq("ativo", true).order("ordem"),
+  ]);
+  const leads = (data ?? []) as LeadLido[];
+  const dia = hoje();
+  const agora = new Date();
+  const outrasSdrs = pessoas.filter((p) => p.papel === "sdr" && p.id !== perfil.id);
+
+  const paraMarcar = leads.filter((l) => l.status !== "aceitou" && voltouParaMarcar(l, dia));
+  const aceitaram = leads
+    .filter((l) => l.status === "aceitou")
+    .sort((a, b) => (a.retomar_em ?? "").localeCompare(b.retomar_em ?? ""));
+  const proximas = leads.filter((l) => statusEfetivo(l.status, l.inicio, agora) === "agendado");
+  const usados = new Set([...paraMarcar, ...aceitaram, ...proximas].map((l) => l.id));
+  const acompanhar = leads
+    .filter((l) => !usados.has(l.id) && (l.status !== "perdido" || l.atualizado_em >= desde))
+    .sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+
+  const closer = (l: LeadLido) => (l.closer_id ? (nomes[l.closer_id] ?? "closer") : "");
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Minhas calls</h1>
+        <Link href="/prospeccao/agendar" className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125">
+          Agendar call
+        </Link>
+      </div>
+      {typeof ok === "string" && AVISOS[ok] ? (
+        <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
+          {AVISOS[ok]}
+        </p>
+      ) : null}
+
+      <Secao titulo="Calls para marcar" vazio="Nada voltou para você marcar.">
+        {paraMarcar.map((l) => (
+          <Linha key={l.id} lead={l} detalhe={`${NOME_STATUS[l.status as "noshow"]}${closer(l) ? ` com ${closer(l)}` : ""}`}>
+            <Link href={`/prospeccao/agendar?lead=${l.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+              Marcar de novo
+            </Link>
+            <Transferir lead={l.id} sdrs={outrasSdrs} />
+          </Linha>
+        ))}
+      </Secao>
+
+      <Secao titulo="Aceitaram sem agenda" vazio="Nenhum lead esperando horário.">
+        {aceitaram.map((l) => {
+          const atrasado = l.retomar_em != null && new Date(l.retomar_em) <= agora;
+          return (
+            <Linha
+              key={l.id}
+              lead={l}
+              detalhe={l.retomar_em ? `Retomar ${formatarQuando(l.retomar_em)}` : "Sem data para retomar"}
+              destaque={atrasado}
+            >
+              <Link href={`/prospeccao/agendar?lead=${l.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+                Agendar
+              </Link>
+              <AcoesDoAceite lead={l.id} motivos={motivos ?? []} hoje={dia} />
+              <Transferir lead={l.id} sdrs={outrasSdrs} />
+            </Linha>
+          );
+        })}
+      </Secao>
+
+      <Secao titulo="Próximas calls" vazio="Nenhuma call marcada.">
+        {proximas.map((l) => (
+          <Linha key={l.id} lead={l} detalhe={`${formatarQuando(l.inicio)} com ${closer(l)}`}>
+            <Link
+              href={`/prospeccao/agendar?lead=${l.id}&remarcar=sim`}
+              className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+            >
+              Remarcar
+            </Link>
+            <Transferir lead={l.id} sdrs={outrasSdrs} />
+          </Linha>
+        ))}
+      </Secao>
+
+      <Secao titulo={`Acompanhar (últimos ${DIAS_ACOMPANHAR} dias)`} vazio="Nada por aqui ainda.">
+        {acompanhar.map((l) => (
+          <Linha
+            key={l.id}
+            lead={l}
+            detalhe={`${NOME_STATUS[statusEfetivo(l.status, l.inicio, agora)]}${
+              l.inicio ? ` · call ${formatarQuando(l.inicio)}` : ""
+            }${closer(l) ? ` com ${closer(l)}` : ""}${l.sdr_id !== l.sdr_origem_id ? " · recebido" : ""}`}
+          />
+        ))}
+      </Secao>
+    </div>
+  );
+}
+
+function Secao({ titulo, vazio, children }: { titulo: string; vazio: string; children: React.ReactNode[] }) {
+  return (
+    <section className="mt-8">
+      <h2 className="flex items-baseline gap-2 font-semibold">
+        {titulo}
+        <span className="text-sm font-normal text-apagado">{children.length}</span>
+      </h2>
+      {children.length ? (
+        <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao">{children}</ul>
+      ) : (
+        <p className="mt-2 text-sm text-apagado">{vazio}</p>
+      )}
+    </section>
+  );
+}
+
+function Linha({
+  lead,
+  detalhe,
+  destaque,
+  children,
+}: {
+  lead: LeadLido;
+  detalhe: string;
+  destaque?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li className="p-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <p className="font-semibold">{lead.nome}</p>
+          <p className="text-sm text-apagado">
+            <a href={linkDoWhatsapp(lead.whatsapp)} className="hover:text-texto" target="_blank" rel="noreferrer">
+              {lead.whatsapp}
+            </a>
+            {lead.instagram ? ` · ${lead.instagram}` : ""}
+          </p>
+        </div>
+        <p className={`text-sm ${destaque ? "text-atencao" : "text-apagado"}`}>{detalhe}</p>
+      </div>
+      {children ? <div className="mt-3 flex flex-wrap items-start gap-2">{children}</div> : null}
+    </li>
+  );
+}

@@ -130,12 +130,30 @@ export function itemDoChecklist(id: string) {
 }
 
 // Texto para colar no WhatsApp (modelo do Power Desk).
-export function relatorioDaSdr(nome: string, dia: string, c: Contagem) {
+export type Transferencias = {
+  recebidos: { lead: string; outra: string }[];
+  transferidos: { lead: string; outra: string }[];
+};
+
+export function relatorioDaSdr(
+  nome: string,
+  dia: string,
+  c: Contagem,
+  t: Transferencias = { recebidos: [], transferidos: [] },
+) {
+  const lista = (itens: Transferencias["recebidos"], palavra: string) =>
+    itens.map((i) => `${i.lead}, ${palavra} ${i.outra}`).join("; ");
   return [
     `RELATÓRIO DE PROSPECÇÃO ${formatarData(dia)}`,
     nome,
     "",
     `Agendamentos: ${c.agendamento}`,
+    ...(t.recebidos.length
+      ? [`Recebidos por transferência: ${t.recebidos.length} (${lista(t.recebidos, "de")})`]
+      : []),
+    ...(t.transferidos.length
+      ? [`Transferidos: ${t.transferidos.length} (${lista(t.transferidos, "para")})`]
+      : []),
     "",
     "Sendo:",
     `${c.fria + c.quente} abordagens (${c.fria} ${c.fria === 1 ? "fria" : "frias"} e ${c.quente} ${c.quente === 1 ? "quente" : "quentes"})`,

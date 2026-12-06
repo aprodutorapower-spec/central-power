@@ -88,3 +88,13 @@ test("relatório no modelo do grupo Funis", () => {
     ].join("\n"),
   );
 });
+
+test("relatório mostra transferências só quando há", () => {
+  const c = contar([{ tipo: "agendamento" }]);
+  const texto = relatorioDaSdr("Lais", "2026-12-03", c, {
+    recebidos: [{ lead: "Ana", outra: "Bia" }],
+    transferidos: [],
+  });
+  assert.match(texto, /Agendamentos: 1\nRecebidos por transferência: 1 \(Ana, de Bia\)\n\nSendo:/);
+  assert.doesNotMatch(texto, /Transferidos/);
+});

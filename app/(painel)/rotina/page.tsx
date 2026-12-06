@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { formatarData, hoje, somarDias } from "@/lib/datas";
-import { gereVendas } from "@/lib/papeis";
 import {
   CHECKLIST,
   contar,
@@ -26,7 +25,7 @@ const PRAZO_CURTO: Record<string, string> = {
 
 export default async function RotinaPage() {
   const { supabase, perfil } = await obterSessao();
-  if (!gereVendas(perfil?.papel)) redirect("/");
+  if (perfil?.papel !== "admin") redirect("/");
 
   const dia = hoje();
   const desde = somarDias(dia, -(DIAS_DE_HISTORICO - 1));

@@ -40,7 +40,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
               </BotaoEnviar>
             </form>
           </div>
-          {/* Com uma tela só (SDR, gerente), menu não ajuda: some. */}
+          {/* Com uma tela só, menu não ajuda: some. */}
           {perfil && menu.length > 1 ? <Menu itens={menu} /> : null}
         </div>
       </header>
@@ -75,6 +75,8 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/experts", rotulo: "Experts", icone: "experts" as const },
         { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const },
         { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const },
+        { href: "/crm", rotulo: "CRM", icone: "crm" as const },
+        { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const },
       ];
@@ -84,9 +86,16 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const },
       ];
     case "sdr":
-      return [{ href: "/prospeccao", rotulo: "Minha prospecção", curto: "Prospecção", icone: "toques" as const }];
-    case "gerente":
-      return [{ href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const }];
+      return [
+        { href: "/prospeccao", rotulo: "Minha prospecção", curto: "Prospecção", icone: "toques" as const },
+        { href: "/prospeccao/agendar", rotulo: "Agendar call", curto: "Agendar", icone: "agendar" as const },
+        { href: "/prospeccao/calls", rotulo: "Minhas calls", curto: "Calls", icone: "calls" as const },
+      ];
+    case "closer":
+      return [
+        { href: "/crm", rotulo: "Meu CRM", curto: "CRM", icone: "crm" as const },
+        { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
+      ];
     default:
       return [{ href: "/", rotulo: "Início", icone: "inicio" as const }];
   }

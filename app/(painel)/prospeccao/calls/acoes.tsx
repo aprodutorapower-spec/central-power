@@ -1,0 +1,126 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { somarDias } from "@/lib/datas";
+import { desistir, mudarRetomar, transferir, type Resultado } from "../calls-actions";
+
+const VAZIO: Resultado = {};
+const CAMPO =
+  "w-full rounded-lg border border-borda bg-cartao-2 px-3 py-2 text-sm outline-none focus:border-power";
+const BOTAO = "rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power";
+
+function Retorno({ r }: { r: Resultado }) {
+  if (r.erro)
+    return (
+      <p className="text-sm text-power-claro" role="alert">
+        {r.erro}
+      </p>
+    );
+  if (r.ok)
+    return (
+      <p className="text-sm text-apagado" role="status">
+        {r.ok}
+      </p>
+    );
+  return null;
+}
+
+// Abre um pequeno formulário logo abaixo dos botões da linha.
+function Abre({ rotulo, children }: { rotulo: string; children: (fechar: () => void) => React.ReactNode }) {
+  const [aberto, setAberto] = useState(false);
+  return (
+    <>
+      <button type="button" className={BOTAO} aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+        {rotulo}
+      </button>
+      {aberto ? <div className="basis-full">{children(() => setAberto(false))}</div> : null}
+    </>
+  );
+}
+
+export function AcoesDoAceite({
+  lead,
+  motivos,
+  hoje,
+}: {
+  lead: string;
+  motivos: { id: string; texto: string }[];
+  hoje: string;
+}) {
+  const [retomar, acaoRetomar, salvando] = useActionState(mudarRetomar, VAZIO);
+  const [desistencia, acaoDesistir, marcando] = useActionState(desistir, VAZIO);
+
+  return (
+    <>
+      <Abre rotulo="Mudar retomar">
+        {() => (
+          <form action={acaoRetomar} className="mt-1 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+            <input type="hidden" name="lead" value={lead} />
+            <input name="dia" type="date" min={hoje} defaultValue={somarDias(hoje, 1)} aria-label="Dia" className={CAMPO} />
+            <input name="hora" type="time" defaultValue="10:00" aria-label="Hora" className={CAMPO} />
+            <button disabled={salvando} className="rounded-lg bg-power px-4 py-2 text-sm font-semibold disabled:opacity-50">
+              Salvar
+            </button>
+            <div className="sm:col-span-3">
+              <Retorno r={retomar} />
+            </div>
+          </form>
+        )}
+      </Abre>
+      <Abre rotulo="Desistiu">
+        {() => (
+          <form action={acaoDesistir} className="mt-1 grid gap-2 sm:grid-cols-[1fr_auto]">
+            <input type="hidden" name="lead" value={lead} />
+            <select name="motivo" required defaultValue="" aria-label="Motivo" className={CAMPO}>
+              <option value="" disabled>
+                Motivo
+              </option>
+              {motivos.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.texto}
+                </option>
+              ))}
+            </select>
+            <button disabled={marcando} className="rounded-lg bg-power px-4 py-2 text-sm font-semibold disabled:opacity-50">
+              Confirmar
+            </button>
+            <div className="sm:col-span-2">
+              <Retorno r={desistencia} />
+            </div>
+          </form>
+        )}
+      </Abre>
+    </>
+  );
+}
+
+export function Transferir({ lead, sdrs }: { lead: string; sdrs: { id: string; nome: string }[] }) {
+  const [r, acao, enviando] = useActionState(transferir, VAZIO);
+  if (!sdrs.length) return null;
+  return (
+    <Abre rotulo="Transferir">
+      {() => (
+        <form action={acao} className="mt-1 grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
+          <input type="hidden" name="lead" value={lead} />
+          <select name="para" required defaultValue="" aria-label="Para qual SDR" className={CAMPO}>
+            <option value="" disabled>
+              Para quem
+            </option>
+            {sdrs.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.nome}
+              </option>
+            ))}
+          </select>
+          <input name="recado" placeholder="Recado (opcional)" aria-label="Recado" className={CAMPO} />
+          <button disabled={enviando} className="rounded-lg bg-power px-4 py-2 text-sm font-semibold disabled:opacity-50">
+            Transferir
+          </button>
+          <div className="sm:col-span-3">
+            <Retorno r={r} />
+          </div>
+        </form>
+      )}
+    </Abre>
+  );
+}

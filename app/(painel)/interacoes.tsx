@@ -28,6 +28,11 @@ const ICONES = {
   toques: "M4 5h16v11H9l-5 4V5ZM8 9h8M8 12h5",
   rotina: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   equipe: "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20a6 6 0 0 1 12 0M12 20a6 6 0 0 1 10 0",
+  agendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M12 13v5M9.5 15.5h5",
+  calls: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z",
+  crm: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z",
+  ofertas: "M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01",
+  mais: "M5 12h.01M12 12h.01M19 12h.01",
 };
 
 // Marca o item mais específico que bate com a página atual.
@@ -65,39 +70,90 @@ export function Menu({ itens }: { itens: ItemMenu[] }) {
   );
 }
 
-// Barra fixa embaixo, ao alcance do polegar, como num aplicativo.
+// Barra fixa embaixo, ao alcance do polegar, como num aplicativo. Com mais de
+// cinco itens, os quatro primeiros ficam na barra e o resto abre em "Mais".
+const MAXIMO_NA_BARRA = 5;
+
 export function MenuInferior({ itens }: { itens: ItemMenu[] }) {
   const atual = itemAtual(itens, usePathname());
+  const [aberto, setAberto] = useState(false);
+  const cabe = itens.length <= MAXIMO_NA_BARRA;
+  const naBarra = cabe ? itens : itens.slice(0, MAXIMO_NA_BARRA - 1);
+  const resto = cabe ? [] : itens.slice(MAXIMO_NA_BARRA - 1);
+  const atualNoResto = resto.includes(atual);
+
+  const classe = (ativo: boolean) =>
+    `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] ${
+      ativo ? "border-power font-semibold text-texto" : "border-transparent text-apagado"
+    }`;
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-borda bg-cartao pb-[env(safe-area-inset-bottom)] md:hidden">
-      {itens.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          aria-current={item === atual ? "page" : undefined}
-          className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] ${
-            item === atual
-              ? "border-power font-semibold text-texto"
-              : "border-transparent text-apagado"
-          }`}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+    <>
+      {aberto ? (
+        <div className="fixed inset-0 z-30 bg-black/50 md:hidden" onClick={() => setAberto(false)}>
+          <nav
+            className="absolute inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] border-t border-borda bg-cartao p-2"
+            onClick={(e) => e.stopPropagation()}
           >
-            <path d={ICONES[item.icone]} />
-          </svg>
-          <span className="max-w-full truncate">{item.curto ?? item.rotulo}</span>
-        </Link>
-      ))}
-    </nav>
+            {resto.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setAberto(false)}
+                aria-current={item === atual ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm ${
+                  item === atual ? "bg-cartao-2 font-semibold" : "text-apagado"
+                }`}
+              >
+                <Icone nome={item.icone} />
+                {item.rotulo}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      ) : null}
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-borda bg-cartao pb-[env(safe-area-inset-bottom)] md:hidden">
+        {naBarra.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={item === atual ? "page" : undefined}
+            className={classe(item === atual)}
+          >
+            <Icone nome={item.icone} />
+            <span className="max-w-full truncate">{item.curto ?? item.rotulo}</span>
+          </Link>
+        ))}
+        {resto.length ? (
+          <button
+            type="button"
+            onClick={() => setAberto((a) => !a)}
+            aria-expanded={aberto}
+            className={`toque-livre ${classe(atualNoResto || aberto)}`}
+          >
+            <Icone nome="mais" />
+            <span>Mais</span>
+          </button>
+        ) : null}
+      </nav>
+    </>
+  );
+}
+
+function Icone({ nome }: { nome: keyof typeof ICONES }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="h-5 w-5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={ICONES[nome]} />
+    </svg>
   );
 }
 

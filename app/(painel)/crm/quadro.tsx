@@ -1,0 +1,609 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import {
+  COLUNAS_CRM,
+  ehVendaCheia,
+  ENTRADA_COMO,
+  FOLLOWUPS,
+  formatarQuando,
+  linkDoWhatsapp,
+  nomeDaOrigem,
+  NOME_STATUS,
+  primeiraParcelaSugerida,
+  reais,
+  STATUS_DA_CLOSER,
+  textoDaCondicao,
+  totalDaCondicao,
+  type StatusLead,
+} from "@/lib/vendas";
+import type { LeadLido } from "../dados-vendas";
+import {
+  historicoDoLead,
+  marcarPerdido,
+  mudarStatus,
+  registrarVenda,
+  salvarFicha,
+  type LinhaDoHistorico,
+  type Resultado,
+} from "./actions";
+
+export type CondicaoDaVenda = {
+  id: string;
+  nome: string;
+  entrada: number;
+  parcelas: number;
+  valor_parcela: number;
+  carencia_meses: number;
+  meio: string;
+  padrao: boolean;
+  mais_fecha: boolean;
+  entrada_no_cartao: boolean;
+  ativa: boolean;
+  ordem: number;
+};
+export type OfertaDaVenda = { id: string; nome: string; condicoes: CondicaoDaVenda[] };
+type Pedido = {
+  id: string;
+  oferta_id: string;
+  closer_id: string;
+  entrada: number;
+  parcelas: number;
+  valor_parcela: number;
+  meio: string;
+};
+type Motivo = { id: string; texto: string; sem_call: boolean };
+type LeadDoQuadro = LeadLido & { efetivo: StatusLead; quando: string; sdr: string; closer: string };
+
+const VAZIO: Resultado = {};
+const CAMPO =
+  "w-full rounded-lg border border-borda bg-cartao-2 px-3 py-2 text-sm outline-none focus:border-power";
+const ROTULO = "mb-1 block text-sm text-apagado";
+
+type Props = {
+  leads: LeadDoQuadro[];
+  ofertas: OfertaDaVenda[];
+  pedidos: Pedido[];
+  motivos: Motivo[];
+  hoje: string;
+  mostrarCloser: boolean;
+};
+
+export function Quadro({ leads, ofertas, pedidos, motivos, hoje, mostrarCloser }: Props) {
+  const [aberto, setAberto] = useState<{ id: string; status?: string } | null>(null);
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
+  const [movendo, mover] = useTransition();
+  // Card arrastado aparece na coluna nova enquanto o banco grava.
+  const [movidos, setMovidos] = useState<Record<string, StatusLead>>({});
+
+  const lead = aberto ? leads.find((l) => l.id === aberto.id) : undefined;
+  const colunaDe = (l: LeadDoQuadro) => movidos[l.id] ?? l.efetivo;
+
+  function soltar(status: StatusLead) {
+    const id = arrastando;
+    setArrastando(null);
+    if (!id || status === "aguardando") return;
+    const alvo = leads.find((l) => l.id === id);
+    if (!alvo || alvo.status === status) return;
+    if (status === "venda" || status === "perdido") {
+      setAberto({ id, status });
+      return;
+    }
+    setErro("");
+    setMovidos((m) => ({ ...m, [id]: status }));
+    mover(async () => {
+      const r = await mudarStatus(id, status);
+      if (r.erro) setErro(r.erro);
+      setMovidos((m) => {
+        const resto = { ...m };
+        delete resto[id];
+        return resto;
+      });
+    });
+  }
+
+  return (
+    <>
+      {erro ? (
+        <p className="mt-3 text-sm text-power-claro" role="alert">
+          {erro}
+        </p>
+      ) : null}
+      <div className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
+        {COLUNAS_CRM.map((coluna) => {
+          const cards = leads.filter((l) => colunaDe(l) === coluna);
+          return (
+            <section
+              key={coluna}
+              aria-label={NOME_STATUS[coluna]}
+              onDragOver={(e) => {
+                if (coluna !== "aguardando") e.preventDefault();
+              }}
+              onDrop={() => soltar(coluna)}
+              className={`flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-cartao ${
+                arrastando && coluna !== "aguardando" ? "border-power/50" : "border-borda"
+              } ${movendo ? "cursor-progress" : ""}`}
+            >
+              <h2 className="flex items-baseline justify-between border-b border-borda px-3 py-2 text-sm font-semibold">
+                {NOME_STATUS[coluna]}
+                <span className="font-normal text-apagado">{cards.length}</span>
+              </h2>
+              <ul className="flex min-h-24 flex-col gap-2 p-2">
+                {cards.map((l) => (
+                  <li
+                    key={l.id}
+                    draggable
+                    onDragStart={() => setArrastando(l.id)}
+                    onDragEnd={() => setArrastando(null)}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setAberto({ id: l.id })}
+                      className="w-full rounded-lg border border-borda bg-cartao-2 p-3 text-left text-sm hover:border-power"
+                    >
+                      <span className="block font-semibold">{l.nome}</span>
+                      <span className="block text-apagado">{l.quando}</span>
+                      <span className="block text-xs text-apagado">
+                        SDR {l.sdr}
+                        {mostrarCloser && l.closer ? ` · ${l.closer}` : ""}
+                      </span>
+                      {l.venda ? (
+                        <span className="mt-1 block text-xs font-semibold">
+                          {reais(Number(l.venda.total))}
+                          {l.venda.cheia ? " · venda cheia" : ""}
+                        </span>
+                      ) : l.proposta ? (
+                        <span className="mt-1 block text-xs">Proposta {reais(l.proposta)}</span>
+                      ) : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+
+      {lead ? (
+        <Ficha
+          key={lead.id}
+          lead={lead}
+          statusInicial={aberto?.status}
+          ofertas={ofertas}
+          pedidos={pedidos.filter((p) => p.closer_id === lead.closer_id)}
+          motivos={motivos}
+          hoje={hoje}
+          fechar={() => setAberto(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Ficha({
+  lead,
+  statusInicial,
+  ofertas,
+  pedidos,
+  motivos,
+  hoje,
+  fechar,
+}: {
+  lead: LeadDoQuadro;
+  statusInicial?: string;
+  ofertas: OfertaDaVenda[];
+  pedidos: Pedido[];
+  motivos: Motivo[];
+  hoje: string;
+  fechar: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [status, setStatus] = useState(statusInicial ?? lead.status);
+  const [historico, setHistorico] = useState<LinhaDoHistorico[] | null>(null);
+
+  useEffect(() => {
+    ref.current?.showModal();
+    let vivo = true;
+    historicoDoLead(lead.id).then((h) => vivo && setHistorico(h));
+    return () => {
+      vivo = false;
+    };
+    // Recarrega o histórico quando o status gravado muda.
+  }, [lead.id, lead.status, lead.atualizado_em]);
+
+  const motivo = motivos.find((m) => m.id === lead.perda_motivo_id);
+  const venda = lead.venda as Record<string, string | number | boolean | null> | null;
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={lead.nome}
+      onClose={fechar}
+      onClick={(e) => {
+        if (e.target === ref.current) ref.current?.close();
+      }}
+      className="fixed inset-0 m-auto h-fit max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-xl border border-borda bg-fundo p-0 text-texto backdrop:bg-black/70"
+    >
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-borda bg-cartao px-5 py-4">
+        <div className="min-w-0">
+          <h2 className="truncate font-semibold">{lead.nome}</h2>
+          <p className="text-sm text-apagado">{NOME_STATUS[lead.efetivo]}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => ref.current?.close()}
+          className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+        >
+          Fechar
+        </button>
+      </div>
+
+      <div className="space-y-6 p-5">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-apagado">WhatsApp</dt>
+          <dd>
+            <a href={linkDoWhatsapp(lead.whatsapp)} target="_blank" rel="noreferrer" className="underline">
+              {lead.whatsapp}
+            </a>
+          </dd>
+          {lead.instagram ? (
+            <>
+              <dt className="text-apagado">Instagram</dt>
+              <dd>{lead.instagram}</dd>
+            </>
+          ) : null}
+          {lead.email ? (
+            <>
+              <dt className="text-apagado">E-mail</dt>
+              <dd className="break-all">{lead.email}</dd>
+            </>
+          ) : null}
+          <dt className="text-apagado">Call</dt>
+          <dd>
+            {formatarQuando(lead.inicio)}
+            {lead.closer ? ` com ${lead.closer}` : ""}
+          </dd>
+          <dt className="text-apagado">Origem</dt>
+          <dd>
+            {nomeDaOrigem(lead.origem)}
+            {lead.perfil ? ` · ${lead.perfil === "eusouomac" ? "Eusouomac" : "Arthur"}` : ""} · SDR {lead.sdr}
+          </dd>
+          {lead.observacao ? (
+            <>
+              <dt className="text-apagado">Obs. da SDR</dt>
+              <dd className="whitespace-pre-wrap">{lead.observacao}</dd>
+            </>
+          ) : null}
+        </dl>
+
+        {venda ? (
+          <div className="rounded-lg border border-borda bg-cartao p-3 text-sm">
+            <p className="font-semibold">
+              Venda: {reais(Number(venda.total))}
+              {venda.cheia ? " · venda cheia" : ""}
+            </p>
+            <p className="text-apagado">
+              {String(venda.oferta)} · {String(venda.condicao)}
+              {venda.entrada_como ? ` · entrada no ${String(venda.entrada_como)}` : ""}
+              {venda.primeira_parcela ? ` · 1ª parcela ${String(venda.primeira_parcela).split("-").reverse().join("/")}` : ""}
+              {venda.referido ? " · referido" : ""}
+            </p>
+          </div>
+        ) : null}
+        {lead.status === "perdido" && motivo ? (
+          <div className="rounded-lg border border-borda bg-cartao p-3 text-sm">
+            <p className="font-semibold">Perdido: {motivo.texto}</p>
+            <p className="text-apagado">
+              Reaquecer: {lead.perda_followup}
+              {lead.perda_zoom ? " · comprou o Zoom" : ""}
+            </p>
+            {lead.perda_obs ? <p className="mt-1 whitespace-pre-wrap">{lead.perda_obs}</p> : null}
+          </div>
+        ) : null}
+
+        <section>
+          <label className="block">
+            <span className={ROTULO}>Mudar status</span>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className={CAMPO}>
+              {STATUS_DA_CLOSER.map((s) => (
+                <option key={s} value={s}>
+                  {NOME_STATUS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="mt-3">
+            {status === "venda" && lead.status !== "venda" ? (
+              <FormVenda lead={lead.id} ofertas={ofertas} pedidos={pedidos} hoje={hoje} />
+            ) : status === "perdido" && lead.status !== "perdido" ? (
+              <FormPerdido lead={lead.id} motivos={motivos} />
+            ) : status !== lead.status ? (
+              <SalvarStatus lead={lead.id} status={status} />
+            ) : null}
+          </div>
+        </section>
+
+        <FormFicha lead={lead} />
+
+        <section>
+          <h3 className="text-sm font-semibold">Histórico</h3>
+          {historico === null ? (
+            <p className="mt-1 text-sm text-apagado">Carregando…</p>
+          ) : (
+            <ol className="mt-2 space-y-1 text-sm">
+              {historico.map((h, i) => (
+                <li key={i} className="flex flex-wrap gap-x-2">
+                  <span className="text-apagado tabular-nums">{formatarQuando(h.quando)}</span>
+                  <span>{h.texto}</span>
+                  {h.quem ? <span className="text-apagado">· {h.quem}</span> : null}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      </div>
+    </dialog>
+  );
+}
+
+function Retorno({ r }: { r: Resultado }) {
+  if (r.erro)
+    return (
+      <p className="text-sm text-power-claro" role="alert">
+        {r.erro}
+      </p>
+    );
+  if (r.ok)
+    return (
+      <p className="text-sm text-ok" role="status">
+        {r.ok}
+      </p>
+    );
+  return null;
+}
+
+function SalvarStatus({ lead, status }: { lead: string; status: string }) {
+  const [r, setR] = useState<Resultado>(VAZIO);
+  const [salvando, salvar] = useTransition();
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        disabled={salvando}
+        onClick={() => salvar(async () => setR(await mudarStatus(lead, status)))}
+        className="w-full rounded-lg bg-power py-2 font-semibold hover:brightness-125 disabled:opacity-50"
+      >
+        {salvando ? "Salvando…" : `Mudar para ${NOME_STATUS[status as StatusLead]}`}
+      </button>
+      <Retorno r={r} />
+    </div>
+  );
+}
+
+function FormVenda({
+  lead,
+  ofertas,
+  pedidos,
+  hoje,
+}: {
+  lead: string;
+  ofertas: OfertaDaVenda[];
+  pedidos: Pedido[];
+  hoje: string;
+}) {
+  const [r, acao, enviando] = useActionState(registrarVenda, VAZIO);
+  const [ofertaId, setOfertaId] = useState(ofertas[0]?.id ?? "");
+  const oferta = ofertas.find((o) => o.id === ofertaId);
+  const opcoes = [
+    ...(oferta?.condicoes ?? []).map((c) => ({ chave: `c:${c.id}`, ...c })),
+    ...pedidos
+      .filter((p) => p.oferta_id === ofertaId)
+      .map((p) => ({
+        chave: `p:${p.id}`,
+        nome: "Aprovada para esta venda",
+        entrada: p.entrada,
+        parcelas: p.parcelas,
+        valor_parcela: p.valor_parcela,
+        carencia_meses: 0,
+        meio: p.meio,
+        padrao: false,
+        mais_fecha: false,
+        entrada_no_cartao: false,
+      })),
+  ];
+  const [chave, setChave] = useState(() => (opcoes.find((o) => o.padrao) ?? opcoes[0])?.chave ?? "");
+  const escolhida = opcoes.find((o) => o.chave === chave);
+  const total = escolhida ? totalDaCondicao(escolhida) : 0;
+  const sugerida = escolhida
+    ? primeiraParcelaSugerida(hoje, Number(escolhida.carencia_meses), Number(escolhida.parcelas))
+    : null;
+
+  return (
+    <form action={acao} className="space-y-3 rounded-lg border border-borda bg-cartao p-3">
+      <input type="hidden" name="lead" value={lead} />
+      <input type="hidden" name="condicao" value={chave} />
+      <label className="block">
+        <span className={ROTULO}>Oferta</span>
+        <select
+          value={ofertaId}
+          onChange={(e) => {
+            setOfertaId(e.target.value);
+            const nova = ofertas.find((o) => o.id === e.target.value);
+            const padrao = nova?.condicoes.find((c) => c.padrao) ?? nova?.condicoes[0];
+            setChave(padrao ? `c:${padrao.id}` : "");
+          }}
+          className={CAMPO}
+        >
+          {ofertas.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset>
+        <legend className={ROTULO}>Condição</legend>
+        <div className="space-y-2">
+          {opcoes.map((o) => (
+            <label
+              key={o.chave}
+              className={`flex cursor-pointer gap-3 rounded-lg border p-3 text-sm ${
+                chave === o.chave ? "border-power" : "border-borda"
+              }`}
+            >
+              <input
+                type="radio"
+                checked={chave === o.chave}
+                onChange={() => setChave(o.chave)}
+                className="mt-0.5 accent-power"
+              />
+              <span>
+                <span className="font-semibold">{o.nome}</span>
+                {o.mais_fecha ? <span className="ml-2 text-xs text-power-claro">mais fecha</span> : null}
+                <span className="block text-apagado">
+                  {textoDaCondicao(o)} · total {reais(totalDaCondicao(o))}
+                  {o.carencia_meses ? ` · carência de ${o.carencia_meses} meses` : ""}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {escolhida ? (
+        <p className="text-sm">
+          Total do contrato: <span className="font-semibold">{reais(total)}</span>
+          {ehVendaCheia(total) ? <span className="ml-2 text-power-claro">venda cheia</span> : null}
+        </p>
+      ) : null}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {escolhida && Number(escolhida.entrada) > 0 ? (
+          <label>
+            <span className={ROTULO}>Entrada paga no</span>
+            <select name="entrada_como" defaultValue="PIX" className={CAMPO}>
+              {ENTRADA_COMO.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {escolhida && Number(escolhida.parcelas) > 0 ? (
+          <label>
+            <span className={ROTULO}>1ª parcela</span>
+            <input
+              key={chave}
+              name="primeira_parcela"
+              type="date"
+              required
+              defaultValue={sugerida ?? ""}
+              className={CAMPO}
+            />
+          </label>
+        ) : null}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="referido" value="sim" className="h-5 w-5 accent-power" />
+        Lead referido (indicado por cliente)
+      </label>
+      <button
+        disabled={enviando || !escolhida}
+        className="w-full rounded-lg bg-power py-2 font-semibold hover:brightness-125 disabled:opacity-50"
+      >
+        {enviando ? "Registrando…" : "Registrar venda"}
+      </button>
+      <Retorno r={r} />
+    </form>
+  );
+}
+
+function FormPerdido({ lead, motivos }: { lead: string; motivos: Motivo[] }) {
+  const [r, acao, enviando] = useActionState(marcarPerdido, VAZIO);
+  return (
+    <form action={acao} className="space-y-3 rounded-lg border border-borda bg-cartao p-3">
+      <input type="hidden" name="lead" value={lead} />
+      <label className="block">
+        <span className={ROTULO}>Motivo</span>
+        <select name="motivo" required defaultValue="" className={CAMPO}>
+          <option value="" disabled>
+            Escolha
+          </option>
+          {motivos.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.texto}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
+        <span className={ROTULO}>O que o lead disse</span>
+        <textarea name="obs" rows={2} className={CAMPO} />
+      </label>
+      <fieldset>
+        <legend className={ROTULO}>Reaquecer em</legend>
+        <div className="flex flex-wrap gap-2">
+          {FOLLOWUPS.map((f, i) => (
+            <label key={f} className="flex items-center gap-2 rounded-lg border border-borda px-3 py-2 text-sm">
+              <input type="radio" name="followup" value={f} required defaultChecked={i === 0} className="accent-power" />
+              {f}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="zoom" value="sim" className="h-5 w-5 accent-power" />
+        Comprou o Zoom de R$ 49,90
+      </label>
+      <button
+        disabled={enviando}
+        className="w-full rounded-lg bg-power py-2 font-semibold hover:brightness-125 disabled:opacity-50"
+      >
+        {enviando ? "Salvando…" : "Marcar como perdido"}
+      </button>
+      <Retorno r={r} />
+    </form>
+  );
+}
+
+function FormFicha({ lead }: { lead: LeadDoQuadro }) {
+  const [r, acao, enviando] = useActionState(salvarFicha, VAZIO);
+  return (
+    <form action={acao} className="space-y-3">
+      <h3 className="text-sm font-semibold">Ficha</h3>
+      <input type="hidden" name="lead" value={lead.id} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          <span className={ROTULO}>Nome</span>
+          <input name="nome" required defaultValue={lead.nome} className={CAMPO} />
+        </label>
+        <label>
+          <span className={ROTULO}>WhatsApp</span>
+          <input name="whatsapp" required defaultValue={lead.whatsapp} className={CAMPO} />
+        </label>
+        <label>
+          <span className={ROTULO}>Instagram</span>
+          <input name="instagram" defaultValue={lead.instagram} className={CAMPO} />
+        </label>
+        <label>
+          <span className={ROTULO}>Proposta (R$)</span>
+          <input
+            name="proposta"
+            inputMode="decimal"
+            defaultValue={lead.proposta != null ? String(lead.proposta).replace(".", ",") : ""}
+            className={CAMPO}
+          />
+        </label>
+      </div>
+      <label className="block">
+        <span className={ROTULO}>Anotações da call</span>
+        <textarea name="obs_closer" rows={3} defaultValue={lead.obs_closer} className={CAMPO} />
+      </label>
+      <button
+        disabled={enviando}
+        className="rounded-lg border border-borda px-4 py-2 text-sm hover:border-power disabled:opacity-50"
+      >
+        {enviando ? "Salvando…" : "Salvar ficha"}
+      </button>
+      <Retorno r={r} />
+    </form>
+  );
+}

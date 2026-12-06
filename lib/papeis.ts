@@ -1,9 +1,10 @@
 // Papéis de quem entra na Central. Uma pessoa tem um papel só.
-// Admin e estrategista cuidam dos lançamentos; SDR, closer e gerente, da
-// venda das parcerias (vindo do Power Desk). Financeiro fica para depois.
-export type Papel = "admin" | "estrategista" | "sdr" | "closer" | "gerente" | "financeiro";
+// Admin e estrategista cuidam dos lançamentos; SDR e closer, da venda das
+// parcerias (vindo do Power Desk). Decisão do Ricardo (06/12/2026): na venda,
+// só admin, SDR e closer (sem gerente nem financeiro).
+export type Papel = "admin" | "estrategista" | "sdr" | "closer";
 
-export const PAPEIS_DA_EQUIPE = ["sdr", "closer", "gerente"] as const;
+export const PAPEIS_DA_EQUIPE = ["sdr", "closer"] as const;
 export type PapelDaEquipe = (typeof PAPEIS_DA_EQUIPE)[number];
 
 export const NOME_DO_PAPEL: Record<Papel, string> = {
@@ -11,16 +12,9 @@ export const NOME_DO_PAPEL: Record<Papel, string> = {
   estrategista: "Estrategista",
   sdr: "SDR",
   closer: "Closer",
-  gerente: "Gerente",
-  financeiro: "Financeiro",
 };
 
 // Telas de experts e lançamentos.
 export function veLancamentos(papel: Papel | undefined) {
   return papel === "admin" || papel === "estrategista";
-}
-
-// Rotina das SDRs e números da equipe de vendas.
-export function gereVendas(papel: Papel | undefined) {
-  return papel === "admin" || papel === "gerente";
 }

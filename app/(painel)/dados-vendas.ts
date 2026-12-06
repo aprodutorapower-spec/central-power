@@ -1,0 +1,51 @@
+// Leituras comuns às telas de venda das parcerias (SDR, closer e admin).
+import type { obterSessao } from "@/lib/sessao";
+
+type Supabase = Awaited<ReturnType<typeof obterSessao>>["supabase"];
+
+export type Pessoa = { id: string; nome: string; papel: string };
+
+// Nomes da equipe de vendas. O admin lê os perfis (inclusive desativados, para
+// o histórico ter nome); SDR e closer só recebem nome e papel de quem está ativo.
+export async function equipeDeVendas(supabase: Supabase, admin: boolean) {
+  const { data } = admin
+    ? await supabase.from("perfis").select("id, nome, papel").in("papel", ["sdr", "closer", "admin"]).order("nome")
+    : await supabase.rpc("equipe_vendas");
+  const pessoas = (data ?? []) as Pessoa[];
+  const nomes = Object.fromEntries(pessoas.map((p) => [p.id, p.nome]));
+  return { pessoas, nomes };
+}
+
+export type LeadLido = {
+  id: string;
+  nome: string;
+  whatsapp: string;
+  instagram: string;
+  email: string;
+  origem: string;
+  perfil: string | null;
+  observacao: string;
+  sdr_id: string;
+  sdr_origem_id: string;
+  closer_id: string | null;
+  inicio: string | null;
+  status: string;
+  retomar_em: string | null;
+  proposta: number | null;
+  obs_closer: string;
+  venda: Record<string, unknown> | null;
+  perda_motivo_id: string | null;
+  perda_obs: string;
+  perda_followup: string | null;
+  perda_retomar_em: string | null;
+  perda_zoom: boolean;
+  atualizado_em: string;
+};
+
+export const CAMPOS_LEAD =
+  "id, nome, whatsapp, instagram, email, origem, perfil, observacao, sdr_id, sdr_origem_id, closer_id, inicio, status, retomar_em, proposta, obs_closer, venda, perda_motivo_id, perda_obs, perda_followup, perda_retomar_em, perda_zoom, atualizado_em";
+
+// Instante de N dias atrás (fora do componente, que precisa ser "puro").
+export function diasAtras(dias: number) {
+  return new Date(Date.now() - dias * 86_400_000).toISOString();
+}

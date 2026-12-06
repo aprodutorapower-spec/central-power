@@ -15,6 +15,7 @@ import {
   proximoPrazo,
   relatorioDaSdr,
   type TipoToque,
+  type Transferencias,
 } from "@/lib/prospeccao";
 import {
   desfazerUltimoToque,
@@ -29,6 +30,7 @@ type Props = {
   horaInicial: number;
   toquesIniciais: ToqueDoDia[];
   marcadosIniciais: string[];
+  transferencias: Transferencias;
 };
 
 const ABAS = [
@@ -37,7 +39,7 @@ const ABAS = [
   ["relatorio", "Relatório"],
 ] as const;
 
-export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosIniciais }: Props) {
+export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosIniciais, transferencias }: Props) {
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("registrar");
   const [hora, setHora] = useState(horaInicial);
   // O que o banco já confirmou + os cliques ainda a caminho (a contagem sobe na hora).
@@ -86,6 +88,9 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
           <span className="text-4xl font-semibold tabular-nums">{total}</span>
           <span className="text-apagado">de {META_ENVIOS_DIA} envios</span>
         </div>
+        <p className="mt-1 text-sm text-apagado">
+          {c.agendamento} {c.agendamento === 1 ? "call agendada" : "calls agendadas"} hoje
+        </p>
         <p className={`mt-1 text-sm ${total >= esperado ? "text-ok" : "text-atencao"}`}>
           {esperado === 0
             ? "O ritmo começa a contar às 9h"
@@ -184,7 +189,7 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
         />
       ) : null}
 
-      {aba === "relatorio" ? <Relatorio texto={relatorioDaSdr(nome, dia, c)} /> : null}
+      {aba === "relatorio" ? <Relatorio texto={relatorioDaSdr(nome, dia, c, transferencias)} /> : null}
     </div>
   );
 }
@@ -259,9 +264,6 @@ function Relatorio({ texto }: { texto: string }) {
       >
         {copiado ? "Copiado. Cole no grupo Funis" : "Copiar relatório"}
       </button>
-      <p className="mt-2 text-center text-xs text-apagado">
-        Os agendamentos entram aqui na próxima etapa, quando o agendamento de call chegar à Central.
-      </p>
     </section>
   );
 }
