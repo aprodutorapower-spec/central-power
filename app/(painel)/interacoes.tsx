@@ -35,6 +35,7 @@ const ICONES = {
   mais: "M5 12h.01M12 12h.01M19 12h.01",
   relatorios: "M4 4v16h16M8 16v-4M12 16V8M16 16v-6",
   comissoes: "M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",
+  clientes: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM3 21a6 6 0 0 1 12 0M15 13l2 2 4-4",
 };
 
 // Marca o item mais específico que bate com a página atual.

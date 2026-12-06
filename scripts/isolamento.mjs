@@ -22,6 +22,18 @@ function confere(descricao, ok) {
   if (!ok) falhas += 1;
 }
 
+// Venda de teste não pode cair para um estrategista de verdade (ele seria
+// avisado). Uma parceria criada antes, sem estrategista, faz o gatilho ficar quieto.
+async function semAviso(leadId, estrategistaId = null) {
+  const { data, error } = await servico
+    .from("parcerias")
+    .insert({ lead_id: leadId, estrategista_id: estrategistaId, inicio: "2026-12-10" })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
 async function criarPessoa(apelido, papel) {
   const email = `isolamento-${apelido}-${randomBytes(4).toString("hex")}@example.com`;
   const senha = randomBytes(18).toString("base64url");
@@ -704,6 +716,7 @@ async function testarLeads() {
     .select("id, entrada, parcelas, valor_parcela")
     .eq("ativa", true)
     .eq("entrada", 4000);
+  await semAviso(l1);
   const { error: vendeu } = await closer1.cliente.rpc("registrar_venda", {
     p_lead: l1, p_condicao: condicoes?.[0]?.id ?? null, p_pedido: null, p_entrada_como: "PIX",
     p_primeira_parcela: "2027-03-01", p_referido: false,
@@ -771,6 +784,7 @@ async function testarLeads() {
   confere("admin aprova o pedido", !aprovou);
 
   const { data: l3 } = await sdr1.cliente.rpc("agendar_call", novo(closer1.perfilId, as("17:00"), `${MARCA} lead 3`));
+  await semAviso(l3);
   const { error: vendaPedido } = await closer1.cliente.rpc("registrar_venda", {
     p_lead: l3, p_condicao: null, p_pedido: pedido, p_entrada_como: "PIX", p_primeira_parcela: "2027-01-10", p_referido: true,
   });
@@ -1063,9 +1077,12 @@ async function testarComissoes() {
 
   const { data: lead } = await servico.from("leads").insert({
     nome: `${MARCA} venda`, whatsapp: "1", origem: "seguidor", sdr_id: sdr.perfilId, sdr_origem_id: sdr.perfilId,
-    closer_id: closer.perfilId, inicio: new Date().toISOString(), status: "venda", vendido_em: new Date().toISOString(),
-    venda: { entrada: 4000, total: 28000, cheia: true },
+    closer_id: closer.perfilId, inicio: new Date().toISOString(), status: "contrato",
   }).select("id").single();
+  await semAviso(lead.id);
+  await servico.from("leads").update({
+    status: "venda", vendido_em: new Date().toISOString(), venda: { entrada: 4000, total: 28000, cheia: true },
+  }).eq("id", lead.id);
   for (const [quem, cliente] of [["SDR", sdr.cliente], ["closer", closer.cliente]]) {
     const { error } = await cliente.rpc("marcar_parcela_paga", { p_lead: lead.id, p_dia: "2026-12-01" });
     confere(`${quem} não marca a 1ª parcela`, Boolean(error));
@@ -1097,6 +1114,105 @@ async function testarComissoes() {
   confere("closer não muda as regras", Boolean(closerRegras));
 }
 
+async function testarParcerias() {
+  const est1 = await criarPessoa("PEST1", "estrategista");
+  const est2 = await criarPessoa("PEST2", "estrategista");
+  const gestor = await criarPessoa("PADM", "admin");
+  const closer = await criarPessoa("PCLOSER", "closer");
+  const sdr = await criarPessoa("PSDR", "sdr");
+  const anonimo = createClient(URL, ANON, semSessao);
+  const codigo = (error) => error?.message ?? "";
+
+  // Lead em contrato; a parceria nasce antes (de est1) e a venda entra depois.
+  const { data: lead } = await servico.from("leads").insert({
+    nome: `${MARCA} parceria`, whatsapp: "11999999999", origem: "seguidor", sdr_id: sdr.perfilId,
+    sdr_origem_id: sdr.perfilId, closer_id: closer.perfilId, inicio: new Date().toISOString(), status: "contrato",
+  }).select("id").single();
+  const parceria = await semAviso(lead.id, est1.perfilId);
+  await servico.from("parceria_entregas").insert([
+    { parceria_id: parceria, titulo: "Montar produto", ordem: 1 },
+    { parceria_id: parceria, titulo: "Montar oferta", ordem: 2 },
+  ]);
+  await servico.from("leads").update({
+    status: "venda", vendido_em: new Date().toISOString(), venda: { entrada: 4000, total: 28000 },
+  }).eq("id", lead.id);
+  const { count: duplicada } = await servico.from("parcerias").select("id", { count: "exact", head: true }).eq("lead_id", lead.id);
+  confere("venda não cria parceria repetida", duplicada === 1);
+
+  const { data: minha } = await est1.cliente.from("parcerias").select("id").eq("id", parceria);
+  confere("estrategista vê o próprio cliente", minha?.length === 1);
+  const { data: leadDele } = await est1.cliente.from("leads").select("id, whatsapp").eq("id", lead.id);
+  confere("estrategista lê a venda do próprio cliente", leadDele?.length === 1);
+  for (const [quem, cliente] of [["outro estrategista", est2.cliente], ["closer", closer.cliente], ["SDR", sdr.cliente], ["sem login", anonimo]]) {
+    let nada = true;
+    for (const [tabela, coluna] of [["parcerias", "id"], ["parceria_entregas", "parceria_id"], ["parceria_calls", "parceria_id"], ["parceria_eventos", "parceria_id"]]) {
+      const { data } = await cliente.from(tabela).select("id").eq(coluna, parceria);
+      if (data?.length) nada = false;
+    }
+    confere(`${quem} não vê o cliente de outro`, nada);
+  }
+  const { data: leadAlheio } = await est2.cliente.from("leads").select("id").eq("id", lead.id);
+  confere("outro estrategista não lê a venda", !leadAlheio?.length);
+  const { data: semModelo } = await closer.cliente.from("entrega_modelos").select("id").limit(1);
+  confere("closer não lê o modelo das entregas", !semModelo?.length);
+  const { data: modelo } = await est1.cliente.from("entrega_modelos").select("id").limit(1);
+  confere("estrategista lê o modelo das entregas", (modelo ?? []).length > 0);
+  const { error: estMudaModelo, data: mudouModelo } = await est1.cliente.from("entrega_modelos").update({ titulo: "x" }).eq("id", modelo?.[0]?.id ?? "").select("id");
+  confere("estrategista não muda o modelo", Boolean(estMudaModelo) || !mudouModelo?.length);
+
+  const { data: entregas } = await servico.from("parceria_entregas").select("id").eq("parceria_id", parceria).order("ordem");
+  const e1 = entregas[0].id;
+  const { error: alheio } = await est2.cliente.rpc("mudar_entrega", { p_entrega: e1, p_status: "feito", p_obs: null });
+  confere("outro estrategista não marca a entrega", codigo(alheio).includes("SEM_PERMISSAO"));
+  const { error: closerMarca } = await closer.cliente.rpc("mudar_entrega", { p_entrega: e1, p_status: "feito", p_obs: null });
+  confere("closer não marca a entrega", Boolean(closerMarca));
+  const { error: marcou } = await est1.cliente.rpc("mudar_entrega", { p_entrega: e1, p_status: "feito", p_obs: "feito na call" });
+  const { data: feita } = await servico.from("parceria_entregas").select("status, observacao, feito_em").eq("id", e1).single();
+  confere("estrategista marca a entrega como feita", !marcou && feita?.status === "feito" && feita.feito_em && feita.observacao === "feito na call");
+  const { error: invalido } = await est1.cliente.rpc("mudar_entrega", { p_entrega: e1, p_status: "pronto", p_obs: null });
+  confere("situação inválida é recusada", codigo(invalido).includes("STATUS"));
+  const { error: direto } = await est1.cliente.from("parceria_entregas").update({ status: "a_fazer" }).eq("id", e1).select("id");
+  const { data: aindaFeita } = await servico.from("parceria_entregas").select("status").eq("id", e1).single();
+  confere("ninguém grava a entrega por fora da função", aindaFeita?.status === "feito" && Boolean(direto));
+
+  const { error: call } = await est1.cliente.rpc("registrar_call_parceria", { p_parceria: parceria, p_dia: "2026-12-10", p_estrategista: est2.perfilId, p_assunto: "conteúdos" });
+  confere("estrategista registra call mensal com outro estrategista", !call);
+  const { error: callAlheia } = await est2.cliente.rpc("registrar_call_parceria", { p_parceria: parceria, p_dia: "2026-12-10", p_estrategista: null, p_assunto: "x" });
+  confere("outro estrategista não registra call no cliente alheio", Boolean(callAlheia));
+
+  const { error: estTroca } = await est1.cliente.rpc("trocar_estrategista_parceria", { p_parceria: parceria, p_estrategista: est2.perfilId });
+  confere("estrategista não troca o responsável", Boolean(estTroca));
+  const { error: troca } = await gestor.cliente.rpc("trocar_estrategista_parceria", { p_parceria: parceria, p_estrategista: est2.perfilId });
+  const { data: avisos2 } = await est2.cliente.from("notificacoes").select("id, texto").eq("parceria_id", parceria);
+  confere("admin troca o estrategista e o novo é avisado", !troca && avisos2?.length === 1);
+  const { data: avisosAlheios } = await est1.cliente.from("notificacoes").select("id").eq("parceria_id", parceria);
+  confere("cada um só vê os próprios avisos", !avisosAlheios?.length);
+  const { data: perdeu } = await est1.cliente.from("parcerias").select("id").eq("id", parceria);
+  confere("quem saiu não vê mais o cliente", !perdeu?.length);
+  await est2.cliente.rpc("marcar_notificacoes_lidas", { p_parceria: parceria });
+  const { data: lidos } = await servico.from("notificacoes").select("lida_em").eq("parceria_id", parceria);
+  confere("estrategista marca os avisos como lidos", lidos?.length === 1 && lidos.every((n) => n.lida_em));
+
+  const { error: estEncerra } = await est2.cliente.rpc("mudar_status_parceria", { p_parceria: parceria, p_status: "encerrada" });
+  confere("estrategista não encerra a parceria", Boolean(estEncerra));
+  const { error: encerrou } = await gestor.cliente.rpc("mudar_status_parceria", { p_parceria: parceria, p_status: "encerrada" });
+  const { error: mexeEncerrada } = await est2.cliente.rpc("mudar_entrega", { p_entrega: e1, p_status: "a_fazer", p_obs: null });
+  confere("parceria encerrada não aceita mudança", !encerrou && codigo(mexeEncerrada).includes("PARCERIA_FECHADA"));
+  await gestor.cliente.rpc("mudar_status_parceria", { p_parceria: parceria, p_status: "ativa" });
+
+  // Venda desfeita: a parceria fica cancelada e o estrategista é avisado.
+  await servico.from("leads").update({ status: "realizada", venda: null, vendido_em: null }).eq("id", lead.id);
+  const { data: cancelada } = await servico.from("parcerias").select("status").eq("id", parceria).single();
+  const { count: avisoCancel } = await servico.from("notificacoes").select("id", { count: "exact", head: true }).eq("parceria_id", parceria).is("lida_em", null);
+  confere("venda desfeita cancela a parceria e avisa", cancelada?.status === "cancelada" && avisoCancel === 1);
+  await servico.from("leads").update({ status: "venda", vendido_em: new Date().toISOString(), venda: { total: 1 } }).eq("id", lead.id);
+  const { data: reaberta } = await servico.from("parcerias").select("status").eq("id", parceria).single();
+  confere("venda registrada de novo reabre a parceria", reaberta?.status === "ativa");
+
+  const { data: pessoas } = await sdr.cliente.rpc("pessoas_da_parceria", { p_parceria: parceria });
+  confere("SDR não lê as pessoas da parceria", !pessoas?.length);
+}
+
 try {
   await limpar();
   await testar();
@@ -1110,6 +1226,8 @@ try {
   await testarGoogle();
   await limpar();
   await testarComissoes();
+  await limpar();
+  await testarParcerias();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

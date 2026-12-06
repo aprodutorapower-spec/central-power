@@ -264,6 +264,15 @@ const ERROS: Record<string, string> = {
   MES_FECHADO: "Esse mês de comissão já está fechado. Reabra o mês antes de mudar.",
   MES_ABERTO: "Esse mês não está fechado.",
   REGRAS: "Regras inválidas.",
+  PARCERIA_INVALIDA: "Esse cliente não existe mais. Recarregue a página.",
+  PARCERIA_FECHADA: "Essa parceria não está em andamento. Peça ao admin para reabrir.",
+  PARCERIA_CANCELADA: "A venda desse cliente foi desfeita no CRM. Ela só volta se a venda for registrada de novo.",
+  ENTREGA_INVALIDA: "Essa entrega não existe mais. Recarregue a página.",
+  CALL_INVALIDA: "Essa call não existe mais. Recarregue a página.",
+  ESTRATEGISTA: "Escolha um estrategista ativo.",
+  ASSUNTO: "Escreva o assunto da call.",
+  DIA: "Escolha o dia.",
+  STATUS: "Situação inválida.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {
