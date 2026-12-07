@@ -100,13 +100,13 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
       supabase.from("leads").select(CAMPOS_INDICACAO).eq("parceria_indicou_id", id).order("criado_em"),
       headers(),
-      supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por").eq("parceria_id", id).order("dia").order("ordem"),
+      supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por, passo_modelos(link)").eq("parceria_id", id).order("dia").order("ordem"),
       supabase.from("parceria_contatos").select("id, dia, como, nota, criado_por").eq("parceria_id", id).order("dia", { ascending: false }),
       supabase.from("parceria_extras").select("id, dia, descricao, feito_por").eq("parceria_id", id).order("dia", { ascending: false }).order("criado_em", { ascending: false }),
     ]);
   const extras = (extrasBrutos ?? []) as { id: string; dia: string; descricao: string; feito_por: string | null }[];
 
-  const passos = (passosBrutos ?? []) as PassoLido[];
+  const passos = (passosBrutos ?? []) as unknown as PassoLido[];
   const meta = metaInterna(cliente.inicio);
   const faltamMeta = diasEntre(hoje, meta);
   const diaAtual = diasEntre(cliente.inicio, hoje);
@@ -438,6 +438,16 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                         ) : null}
                         {p.titulo}
                       </p>
+                      {p.passo_modelos?.link && !p.feito_em ? (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+                          <a href={p.passo_modelos.link} target="_blank" rel="noreferrer" className="break-all text-power-claro underline">
+                            {p.passo_modelos.link}
+                          </a>
+                          <BotaoCopiar texto={p.passo_modelos.link} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+                            Copiar o link do formulário
+                          </BotaoCopiar>
+                        </div>
+                      ) : null}
                       <p className="mt-0.5 text-xs text-apagado">
                         D{p.dia} · {formatarData(p.prazo)}
                         {p.quem ? ` · ${p.quem}` : ""}

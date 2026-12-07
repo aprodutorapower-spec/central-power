@@ -80,4 +80,5 @@ export type PassoLido = {
   prazo: string;
   feito_em: string | null;
   feito_por: string | null;
+  passo_modelos?: { link: string | null } | null;
 };
