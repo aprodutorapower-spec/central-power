@@ -38,12 +38,33 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
   const params = await searchParams;
   const mes = typeof params.mes === "string" && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : hoje.slice(0, 7);
 
-  const [{ data: parcerias }, { data: indicacoesBrutas }, { data: pessoas }] = await Promise.all([
+  const [{ data: parcerias }, { data: indicacoesBrutas }, { data: pessoas }, { data: extrasBrutos }] = await Promise.all([
     supabase.from("parcerias").select(CAMPOS_CLIENTE),
     supabase.from("leads").select(CAMPOS_INDICACAO).not("parceria_indicou_id", "is", null),
-    supabase.from("perfis").select("id, nome").eq("papel", "estrategista"),
+    supabase.from("perfis").select("id, nome, papel, ativo").in("papel", ["estrategista", "admin"]),
+    supabase.from("parceria_extras").select("dia, feito_por, parceria_id"),
   ]);
   const nomes: Record<string, string> = Object.fromEntries((pessoas ?? []).map((p) => [p.id, p.nome]));
+
+  // Tarefas extras (overdelivery) por quem fez: no mês escolhido e desde o início.
+  // Entram todos os estrategistas ativos, mesmo com zero.
+  const extras = (extrasBrutos ?? []) as { dia: string; feito_por: string | null; parceria_id: string }[];
+  const porPessoa = new Map<string, { mes: number; total: number; clientes: Set<string> }>();
+  for (const p of pessoas ?? []) if (p.papel === "estrategista" && p.ativo) porPessoa.set(p.id, { mes: 0, total: 0, clientes: new Set() });
+  for (const x of extras) {
+    const quem = x.feito_por ?? "";
+    const linha = porPessoa.get(quem) ?? { mes: 0, total: 0, clientes: new Set<string>() };
+    linha.total++;
+    if (x.dia.slice(0, 7) === mes) {
+      linha.mes++;
+      linha.clientes.add(x.parceria_id);
+    }
+    porPessoa.set(quem, linha);
+  }
+  const extrasPorEstrategista = [...porPessoa.entries()]
+    .map(([id, v]) => ({ id, nome: id ? (nomes[id] ?? "Ex-estrategista") : "Sem nome", ...v }))
+    .sort((a, b) => b.mes - a.mes || b.total - a.total || a.nome.localeCompare(b.nome));
+  const extrasNoMes = extrasPorEstrategista.reduce((s, e) => s + e.mes, 0);
   const porParceria = new Map<string, IndicacaoLida[]>();
   for (const i of (indicacoesBrutas ?? []) as IndicacaoLida[]) {
     porParceria.set(i.parceria_indicou_id, [...(porParceria.get(i.parceria_indicou_id) ?? []), i]);
@@ -121,9 +142,41 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
         />
       </div>
 
+      <div className="mt-8 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold">Tarefas extras por estrategista</h2>
+        <span className="text-sm text-apagado">
+          {extrasNoMes} em {nomeDoMes(mes)}
+        </span>
+      </div>
+      <p className="mt-1 text-sm text-apagado">
+        O overdelivery: tarefas feitas além das entregas do contrato, registradas na ficha de cada cliente.
+      </p>
+      <div className="mt-2 overflow-x-auto rounded-xl border border-borda bg-cartao">
+        <table className="w-full min-w-[480px] text-sm">
+          <thead>
+            <tr className="border-b border-borda text-left text-xs text-apagado">
+              <th className="px-3 py-2 font-normal">Estrategista</th>
+              <th className="px-3 py-2 text-right font-normal">No mês</th>
+              <th className="px-3 py-2 text-right font-normal">Clientes no mês</th>
+              <th className="px-3 py-2 text-right font-normal">Desde o início</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-borda">
+            {extrasPorEstrategista.map((e) => (
+              <tr key={e.id || "sem"}>
+                <td className="px-3 py-2">{e.nome}</td>
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{e.mes}</td>
+                <td className="px-3 py-2 text-right tabular-nums text-apagado">{e.clientes.size}</td>
+                <td className="px-3 py-2 text-right tabular-nums text-apagado">{e.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
       {turma.length ? (
         <>
-          <h2 className="mt-8 text-lg font-semibold">Por estrategista</h2>
+          <h2 className="mt-8 text-lg font-semibold">Metas por estrategista</h2>
           <div className="mt-2 overflow-x-auto rounded-xl border border-borda bg-cartao">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
