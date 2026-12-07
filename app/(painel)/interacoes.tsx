@@ -50,6 +50,7 @@ const ICONES = {
   calls: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z",
   crm: "M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v6h-4z",
   ofertas: "M3 12V4h8l10 10-8 8L3 12ZM7.5 7.5h.01",
+  links: "M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1",
   mais: "M5 12h.01M12 12h.01M19 12h.01",
   relatorios: "M4 4v16h16M8 16v-4M12 16V8M16 16v-6",
   comissoes: "M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",

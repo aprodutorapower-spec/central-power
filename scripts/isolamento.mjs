@@ -764,6 +764,19 @@ async function testarLeads() {
   confere("nova SDR marca a desistência", !desistiu);
 
   // Ofertas e pedido de condição.
+  // Links de venda: admin e closer leem; só o admin grava.
+  const { data: linksSdr } = await sdr1.cliente.from("links_venda").select("id");
+  confere("SDR não lê links de venda", !linksSdr?.length);
+  const { data: linksEst } = await estrategista.cliente.from("links_venda").select("id");
+  confere("estrategista não lê links de venda", !linksEst?.length);
+  const { data: linksCloser } = await closer1.cliente.from("links_venda").select("id");
+  confere("closer lê os links de venda", (linksCloser?.length ?? 0) >= 1);
+  const { data: editouLink } = await closer1.cliente
+    .from("links_venda").update({ condicao: "x" }).eq("id", linksCloser?.[0]?.id).select("id");
+  confere("closer não edita link de venda", !editouLink?.length);
+  const { error: criouLink } = await closer1.cliente
+    .from("links_venda").insert({ valor: 1, url: "https://exemplo.com" });
+  confere("closer não cria link de venda", !!criouLink);
   const { data: ofertasSdr } = await sdr1.cliente.from("ofertas").select("id");
   confere("SDR não lê ofertas", !ofertasSdr?.length);
   const { data: ofertasEst } = await estrategista.cliente.from("ofertas").select("id");
