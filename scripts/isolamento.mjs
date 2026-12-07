@@ -1198,6 +1198,24 @@ async function testarParcerias() {
   const { data: aindaFeita } = await servico.from("parceria_entregas").select("status").eq("id", e1).single();
   confere("ninguém grava a entrega por fora da função", aindaFeita?.status === "feito" && Boolean(direto));
 
+  // Entregas extras (overdelivery): titular registra; outro estrategista e SDR não.
+  const { error: extra } = await est1.cliente.rpc("registrar_extra", { p_parceria: parceria, p_dia: "2026-12-05", p_descricao: "revisei a copy", p_minutos: 90 });
+  confere("titular registra entrega extra", !extra);
+  const { error: extraAlheio } = await est2.cliente.rpc("registrar_extra", { p_parceria: parceria, p_dia: "2026-12-05", p_descricao: "x", p_minutos: null });
+  confere("outro estrategista não registra extra no cliente alheio", !!extraAlheio);
+  const { error: extraFuturo } = await est1.cliente.rpc("registrar_extra", { p_parceria: parceria, p_dia: "2099-01-01", p_descricao: "x", p_minutos: null });
+  confere("extra com dia no futuro é recusado", !!extraFuturo);
+  const { data: extrasSdr } = await sdr.cliente.from("parceria_extras").select("id").eq("parceria_id", parceria);
+  confere("SDR não lê os extras", !extrasSdr?.length);
+  const { data: extrasAlheios } = await est2.cliente.from("parceria_extras").select("id").eq("parceria_id", parceria);
+  confere("outro estrategista não lê os extras", !extrasAlheios?.length);
+  const { data: extrasMeus } = await est1.cliente.from("parceria_extras").select("id, minutos").eq("parceria_id", parceria);
+  confere("titular lê o extra com o tempo", extrasMeus?.length === 1 && extrasMeus[0].minutos === 90);
+  const { error: apagouAlheio } = await est2.cliente.rpc("apagar_extra", { p_extra: extrasMeus?.[0]?.id });
+  confere("outro estrategista não apaga extra", !!apagouAlheio);
+  const { error: apagou } = await est1.cliente.rpc("apagar_extra", { p_extra: extrasMeus?.[0]?.id });
+  confere("titular apaga o próprio extra", !apagou);
+
   const { error: call } = await est1.cliente.rpc("registrar_call_parceria", { p_parceria: parceria, p_dia: "2026-12-10", p_estrategista: est2.perfilId, p_assunto: "conteúdos" });
   confere("estrategista registra call mensal com outro estrategista", !call);
   const { error: callAlheia } = await est2.cliente.rpc("registrar_call_parceria", { p_parceria: parceria, p_dia: "2026-12-10", p_estrategista: null, p_assunto: "x" });

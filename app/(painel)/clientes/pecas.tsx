@@ -10,6 +10,8 @@ import {
   registrarContato,
   salvarObjetivo,
   apagarCall,
+  apagarExtra,
+  registrarExtra,
   invalidarIndicacao,
   marcarConcluida,
   registrarIndicacao,
@@ -604,5 +606,59 @@ export function NovoContato({ parceria, hoje }: { parceria: string; hoje: string
         <Retorno r={r} />
       </div>
     </form>
+  );
+}
+
+// Entrega extra (overdelivery): o que, quando e quanto tempo levou (opcional).
+export function NovoExtra({ parceria, hoje }: { parceria: string; hoje: string }) {
+  const [r, acao] = useActionState(registrarExtra, VAZIO);
+  return (
+    <form action={acao} className="grid gap-2 sm:grid-cols-[auto_8rem]">
+      <input type="hidden" name="parceria" value={parceria} />
+      <label className="text-sm sm:col-span-2">
+        <span className="text-apagado">O que foi feito a mais</span>
+        <input
+          name="descricao"
+          required
+          maxLength={500}
+          placeholder="Ex.: revisei a copy do anúncio que não estava no escopo"
+          className={`${CAMPO} mt-1`}
+        />
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">Dia</span>
+        <input type="date" name="dia" defaultValue={hoje} max={hoje} required className={`${CAMPO} mt-1`} />
+      </label>
+      <label className="text-sm">
+        <span className="text-apagado">Tempo (opcional)</span>
+        <input name="tempo" placeholder="1h30" inputMode="text" className={`${CAMPO} mt-1`} />
+      </label>
+      <div className="sm:col-span-2">
+        <BotaoEnviar className="rounded-lg bg-power px-4 py-2 text-sm font-semibold hover:brightness-125">
+          Registrar extra
+        </BotaoEnviar>
+        <Retorno r={r} />
+      </div>
+    </form>
+  );
+}
+
+export function ApagarExtra({ parceria, id }: { parceria: string; id: string }) {
+  const [indo, ir] = useTransition();
+  const [r, setR] = useState<Resultado>(VAZIO);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={indo}
+        onClick={() => {
+          if (confirm("Apagar esse extra?")) ir(async () => setR(await apagarExtra(parceria, id)));
+        }}
+        className="text-xs text-apagado hover:text-power-claro"
+      >
+        Apagar
+      </button>
+      {r.erro ? <Retorno r={r} /> : null}
+    </>
   );
 }

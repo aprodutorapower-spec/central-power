@@ -1,7 +1,7 @@
 // Testes da entrega das parcerias. Rodar com: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ordenarClientes, resumirEntregas, situacaoDaEntrega, textoDoPrazo, type Entrega } from "./entregas.ts";
+import { lerTempo, ordenarClientes, resumirEntregas, situacaoDaEntrega, somarExtras, textoDoPrazo, textoDoTempo, type Entrega } from "./entregas.ts";
 
 const HOJE = "2026-12-10";
 const e = (id: string, ordem: number, prazo: string | null, status: Entrega["status"] = "a_fazer"): Entrega => ({
@@ -60,4 +60,28 @@ test("ordem dos clientes: ativas, atrasadas, prazo, venda mais antiga", () => {
   assert.deepEqual(lista.map((x) => x.nome), [
     "atrasada", "em dia perto", "em dia nova", "sem prazo velha", "encerrada", "cancelada",
   ]);
+});
+
+test("extras: soma quantidade e tempo, tempo em branco não soma", () => {
+  assert.deepEqual(somarExtras([{ minutos: 30 }, { minutos: null }, { minutos: 90 }]), { quantidade: 3, minutos: 120 });
+  assert.deepEqual(somarExtras([]), { quantidade: 0, minutos: 0 });
+});
+
+test("texto do tempo", () => {
+  assert.equal(textoDoTempo(0), "");
+  assert.equal(textoDoTempo(45), "45 min");
+  assert.equal(textoDoTempo(60), "1h");
+  assert.equal(textoDoTempo(95), "1h35");
+  assert.equal(textoDoTempo(125), "2h05");
+});
+
+test("ler o tempo digitado", () => {
+  assert.equal(lerTempo(""), null);
+  assert.equal(lerTempo("45"), 45);
+  assert.equal(lerTempo("45 min"), 45);
+  assert.equal(lerTempo("1h"), 60);
+  assert.equal(lerTempo("1h30"), 90);
+  assert.equal(lerTempo("1:30"), 90);
+  assert.equal(lerTempo("1,5h"), 90);
+  assert.ok(Number.isNaN(lerTempo("bastante")));
 });

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro } from "@/lib/vendas";
-import type { StatusEntrega } from "@/lib/entregas";
+import { lerTempo, type StatusEntrega } from "@/lib/entregas";
 
 export type Resultado = { erro?: string; ok?: string };
 
@@ -69,6 +69,37 @@ export async function apagarCall(parceria: string, call: string): Promise<Result
   if (error) return { erro: mensagemDeErro(error) };
   atualizar(parceria);
   return { ok: "Call apagada." };
+}
+
+// Entrega extra (overdelivery): o que foi feito a mais pelo cliente.
+export async function registrarExtra(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const parceria = String(f.get("parceria"));
+  const descricao = String(f.get("descricao") ?? "").trim();
+  if (!descricao) return { erro: "Escreva o que foi feito." };
+  const minutos = lerTempo(String(f.get("tempo") ?? ""));
+  if (minutos !== null && (Number.isNaN(minutos) || minutos < 1)) {
+    return { erro: "Tempo inválido. Use, por exemplo, 45 min ou 1h30." };
+  }
+  const { error } = await sessao.supabase.rpc("registrar_extra", {
+    p_parceria: parceria,
+    p_dia: String(f.get("dia") ?? "") || null,
+    p_descricao: descricao,
+    p_minutos: minutos,
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Extra registrado." };
+}
+
+export async function apagarExtra(parceria: string, extra: string): Promise<Resultado> {
+  const sessao = await daEntrega();
+  if (!sessao) return { erro: "Sem permissão." };
+  const { error } = await sessao.supabase.rpc("apagar_extra", { p_extra: extra });
+  if (error) return { erro: mensagemDeErro(error) };
+  atualizar(parceria);
+  return { ok: "Extra apagado." };
 }
 
 export async function trocarEstrategista(_a: Resultado, f: FormData): Promise<Resultado> {

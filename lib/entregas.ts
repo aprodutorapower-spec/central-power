@@ -96,3 +96,37 @@ export function ordenarClientes<T extends ClienteParaOrdem>(lista: T[]): T[] {
       a.inicio.localeCompare(b.inicio),
   );
 }
+
+// Entregas extras (overdelivery): o que o estrategista fez a mais por cliente.
+// O tempo é opcional; a medida é a quantidade de extras e as horas somadas.
+export type Extra = { minutos: number | null };
+
+export function somarExtras(extras: Extra[]) {
+  return {
+    quantidade: extras.length,
+    minutos: extras.reduce((s, e) => s + (e.minutos ?? 0), 0),
+  };
+}
+
+// "45 min", "1h", "1h30". Zero ou vazio vira "".
+export function textoDoTempo(minutos: number) {
+  if (!minutos) return "";
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}
+
+// O que o estrategista digita no campo de tempo: "45", "45 min", "1h",
+// "1h30", "1:30", "1,5h". Vazio = null (sem tempo); o que não der para ler = NaN.
+export function lerTempo(texto: string): number | null {
+  const t = texto.trim().toLowerCase().replace(/\s+/g, "");
+  if (!t) return null;
+  let m = t.match(/^(\d+)(?:min|m)?$/);
+  if (m) return Number(m[1]);
+  m = t.match(/^(\d+)(?:h|:)(\d{1,2})?(?:min|m)?$/);
+  if (m) return Number(m[1]) * 60 + Number(m[2] ?? 0);
+  m = t.match(/^(\d+)[,.](\d+)h$/);
+  if (m) return Math.round(Number(`${m[1]}.${m[2]}`) * 60);
+  return NaN;
+}

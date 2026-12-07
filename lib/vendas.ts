@@ -272,6 +272,8 @@ const ERROS: Record<string, string> = {
   ESTRATEGISTA: "Escolha um estrategista ativo.",
   ASSUNTO: "Escreva o assunto da call.",
   DIA: "Escolha o dia.",
+  MINUTOS: "Tempo inválido. Use, por exemplo, 45 min ou 1h30.",
+  EXTRA_INVALIDO: "Esse extra não existe mais.",
   STATUS: "Situação inválida.",
   LIBERAL: "Diga se a pessoa é profissional liberal.",
   SEM_SDR: "Não há SDR ativa para receber a indicação. Cadastre uma em Equipe de vendas.",
