@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useState, useTransition } from "react";
 import { BotaoEnviar } from "@/app/botao-enviar";
 import { NOME_STATUS_ENTREGA, STATUS_ENTREGA, type StatusEntrega } from "@/lib/entregas";
 import {
@@ -28,6 +28,15 @@ import {
 } from "./actions";
 
 const VAZIO: Resultado = {};
+
+// Envia o formulário sem o React limpar os campos depois da ação. Com
+// <form action>, um <select> volta ao primeiro item mesmo controlado (era o
+// apoio aparecendo como "Sem apoio" depois de salvar).
+function enviarSemLimpar(e: React.FormEvent<HTMLFormElement>, acao: (f: FormData) => void) {
+  e.preventDefault();
+  const dados = new FormData(e.currentTarget);
+  startTransition(() => acao(dados));
+}
 const CAMPO = "w-full rounded-lg border border-borda bg-cartao-2 px-3 py-2 text-sm outline-none focus:border-power";
 
 function Retorno({ r }: { r: Resultado }) {
@@ -130,13 +139,17 @@ export function LinhaEntrega({
 
 export function Anotacoes({ parceria, texto, podeMexer }: { parceria: string; texto: string; podeMexer: boolean }) {
   const [r, acao] = useActionState(salvarObservacao, VAZIO);
+  // Campo controlado: o React limpa campos soltos do formulário depois da ação
+  // e eles voltariam ao valor antigo (como o apoio voltando a "Sem apoio").
+  const [valor, setValor] = useState(texto);
   if (!podeMexer) return <p className="whitespace-pre-line text-sm">{texto || "—"}</p>;
   return (
     <form action={acao} className="space-y-2">
       <input type="hidden" name="parceria" value={parceria} />
       <textarea
         name="observacao"
-        defaultValue={texto}
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
         maxLength={4000}
         rows={4}
         placeholder="O que é importante saber sobre esse cliente"
@@ -230,11 +243,12 @@ export function TrocarEstrategista({
   atual: string | null;
   estrategistas: { id: string; nome: string }[];
 }) {
-  const [r, acao] = useActionState(trocarEstrategista, VAZIO);
+  const [r, acao, salvando] = useActionState(trocarEstrategista, VAZIO);
+  const [escolhido, setEscolhido] = useState(atual ?? "");
   return (
-    <form action={acao} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={(e) => enviarSemLimpar(e, acao)} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="parceria" value={parceria} />
-      <select name="estrategista" defaultValue={atual ?? ""} aria-label="Estrategista responsável" className={`${CAMPO} w-auto`}>
+      <select name="estrategista" value={escolhido} onChange={(e) => setEscolhido(e.target.value)} aria-label="Estrategista responsável" className={`${CAMPO} w-auto`}>
         {atual ? null : <option value="">Escolha…</option>}
         {estrategistas.map((e) => (
           <option key={e.id} value={e.id}>
@@ -242,7 +256,9 @@ export function TrocarEstrategista({
           </option>
         ))}
       </select>
-      <BotaoEnviar className="rounded-lg border border-borda px-3 py-2 text-sm hover:border-power">Trocar</BotaoEnviar>
+      <button disabled={salvando} className="rounded-lg border border-borda px-3 py-2 text-sm hover:border-power disabled:opacity-50">
+        {salvando ? "Trocando…" : "Trocar"}
+      </button>
       <Retorno r={r} />
     </form>
   );
@@ -507,11 +523,12 @@ export function DefinirApoio({
   titular: string | null;
   estrategistas: { id: string; nome: string }[];
 }) {
-  const [r, acao] = useActionState(definirApoio, VAZIO);
+  const [r, acao, salvando] = useActionState(definirApoio, VAZIO);
+  const [escolhido, setEscolhido] = useState(atual ?? "");
   return (
-    <form action={acao} className="flex flex-wrap items-center gap-2">
+    <form onSubmit={(e) => enviarSemLimpar(e, acao)} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="parceria" value={parceria} />
-      <select name="apoio" defaultValue={atual ?? ""} aria-label="Estrategista de apoio" className={`${CAMPO} w-auto`}>
+      <select name="apoio" value={escolhido} onChange={(e) => setEscolhido(e.target.value)} aria-label="Estrategista de apoio" className={`${CAMPO} w-auto`}>
         <option value="">Sem apoio</option>
         {estrategistas
           .filter((e) => e.id !== titular)
@@ -521,7 +538,9 @@ export function DefinirApoio({
             </option>
           ))}
       </select>
-      <BotaoEnviar className="rounded-lg border border-borda px-3 py-2 text-sm hover:border-power">Salvar apoio</BotaoEnviar>
+      <button disabled={salvando} className="rounded-lg border border-borda px-3 py-2 text-sm hover:border-power disabled:opacity-50">
+        {salvando ? "Salvando…" : "Salvar apoio"}
+      </button>
       <Retorno r={r} />
     </form>
   );
@@ -559,13 +578,15 @@ export function CheckDoPasso({ parceria, id, feito, podeMexer }: { parceria: str
 
 export function ObjetivoDoExpert({ parceria, texto, podeMexer }: { parceria: string; texto: string; podeMexer: boolean }) {
   const [r, acao] = useActionState(salvarObjetivo, VAZIO);
+  const [valor, setValor] = useState(texto);
   if (!podeMexer) return <p className="whitespace-pre-line text-sm">{texto || "—"}</p>;
   return (
     <form action={acao} className="space-y-2">
       <input type="hidden" name="parceria" value={parceria} />
       <textarea
         name="objetivo"
-        defaultValue={texto}
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
         maxLength={2000}
         rows={3}
         placeholder="Ex.: faturar R$ 50 mil por mês em 12 meses vendendo mentoria individual"
