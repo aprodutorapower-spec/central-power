@@ -5,9 +5,6 @@ import {
   NOME_STATUS_PARCERIA,
   ordenarClientes,
   resumirEntregas,
-  somarExtras,
-  textoDoTempo,
-  type Extra,
   situacaoDaEntrega,
   textoDoPrazo,
 } from "@/lib/entregas";
@@ -26,7 +23,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const filtro = admin && typeof params.estrategista === "string" ? params.estrategista : "";
   const hoje = hojeSP();
 
-  let consulta = supabase.from("parcerias").select(`${CAMPOS_CLIENTE}, parceria_extras(minutos)`).order("inicio", { ascending: false });
+  let consulta = supabase.from("parcerias").select(`${CAMPOS_CLIENTE}, parceria_extras(id)`).order("inicio", { ascending: false });
   if (!admin) consulta = consulta.or(`estrategista_id.eq.${perfil.id},apoio_id.eq.${perfil.id}`);
   else if (filtro === "sem") consulta = consulta.is("estrategista_id", null);
   else if (filtro) consulta = consulta.eq("estrategista_id", filtro);
@@ -40,11 +37,11 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   const novos = new Set(avisos.map((a) => a.parceria_id));
 
   const todos = ordenarClientes(
-    ((data ?? []) as unknown as (ClienteLido & { parceria_extras: Extra[] | null })[]).map((c) => ({
+    ((data ?? []) as unknown as (ClienteLido & { parceria_extras: { id: string }[] | null })[]).map((c) => ({
       ...c,
       nome: nomeDoCliente(c),
       resumo: resumirEntregas(c.parceria_entregas ?? [], hoje),
-      extras: somarExtras(c.parceria_extras ?? []),
+      extras: (c.parceria_extras ?? []).length,
     })),
   );
   const lista = todos.filter((c) => (ver === "andamento" ? c.status === "ativa" : c.status !== "ativa"));
@@ -144,11 +141,10 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
                     </div>
                     <span className="text-xs tabular-nums text-apagado">
                       {c.resumo.feitas}/{c.resumo.total} entregas
-                      {c.extras.quantidade ? (
+                      {c.extras ? (
                         <span className="text-texto">
                           {" "}
-                          · {c.extras.quantidade} {c.extras.quantidade === 1 ? "extra" : "extras"}
-                          {c.extras.minutos ? ` (${textoDoTempo(c.extras.minutos)})` : ""}
+                          · {c.extras} {c.extras === 1 ? "tarefa a mais" : "tarefas a mais"}
                         </span>
                       ) : null}
                     </span>

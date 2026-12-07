@@ -9,9 +9,7 @@ import {
   NOME_STATUS_PARCERIA,
   resumirEntregas,
   situacaoDaEntrega,
-  somarExtras,
   textoDoPrazo,
-  textoDoTempo,
   type StatusEntrega,
 } from "@/lib/entregas";
 import { obterSessao } from "@/lib/sessao";
@@ -104,10 +102,10 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       headers(),
       supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por").eq("parceria_id", id).order("dia").order("ordem"),
       supabase.from("parceria_contatos").select("id, dia, como, nota, criado_por").eq("parceria_id", id).order("dia", { ascending: false }),
-      supabase.from("parceria_extras").select("id, dia, descricao, minutos, feito_por").eq("parceria_id", id).order("dia", { ascending: false }).order("criado_em", { ascending: false }),
+      supabase.from("parceria_extras").select("id, dia, descricao, feito_por").eq("parceria_id", id).order("dia", { ascending: false }).order("criado_em", { ascending: false }),
     ]);
-  const extras = (extrasBrutos ?? []) as { id: string; dia: string; descricao: string; minutos: number | null; feito_por: string | null }[];
-  const totalExtras = somarExtras(extras);
+  const extras = (extrasBrutos ?? []) as { id: string; dia: string; descricao: string; feito_por: string | null }[];
+
   const passos = (passosBrutos ?? []) as PassoLido[];
   const meta = metaInterna(cliente.inicio);
   const faltamMeta = diasEntre(hoje, meta);
@@ -294,15 +292,14 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
           <section>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-lg font-semibold">Entregas extras</h2>
-              {totalExtras.quantidade ? (
+              {extras.length ? (
                 <span className="text-sm text-apagado">
-                  {totalExtras.quantidade} {totalExtras.quantidade === 1 ? "extra" : "extras"}
-                  {totalExtras.minutos ? ` · ${textoDoTempo(totalExtras.minutos)}` : ""}
+                  {extras.length} {extras.length === 1 ? "tarefa a mais" : "tarefas a mais"}
                 </span>
               ) : null}
             </div>
             <p className="mt-1 text-sm text-apagado">
-              Tudo o que foi feito além das entregas do contrato. É assim que medimos o overdelivery de cada parceria.
+              Registre cada tarefa feita além das entregas do contrato. A quantidade é o overdelivery da parceria.
             </p>
             {extras.length ? (
               <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
@@ -311,7 +308,6 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                     <span className="min-w-0">
                       <span className="tabular-nums text-apagado">{formatarData(x.dia)}</span> · {x.descricao}
                       <span className="text-apagado">
-                        {x.minutos ? ` · ${textoDoTempo(x.minutos)}` : ""}
                         {x.feito_por ? ` · ${nomes[x.feito_por] ?? "—"}` : ""}
                       </span>
                     </span>
@@ -320,7 +316,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-apagado">Nenhum extra registrado.</p>
+              <p className="mt-3 text-sm text-apagado">Nenhuma tarefa extra registrada.</p>
             )}
             {podeMexer ? (
               <div className="mt-4 rounded-xl border border-borda bg-cartao p-4">
@@ -639,7 +635,7 @@ function textoDaParceria(e: EventoParceria, nomes: Record<string, string>) {
         NOME_STATUS_ENTREGA[d.para as StatusEntrega] ?? d.para
       }`;
     case "extra":
-      return `Entrega extra: ${String(d.descricao ?? "")}`;
+      return `Tarefa extra: ${String(d.descricao ?? "")}`;
     case "call":
       return `Call mensal registrada (${typeof d.dia === "string" ? formatarData(d.dia) : ""})`;
     case "encerrada":

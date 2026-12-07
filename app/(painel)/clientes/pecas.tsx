@@ -609,14 +609,14 @@ export function NovoContato({ parceria, hoje }: { parceria: string; hoje: string
   );
 }
 
-// Entrega extra (overdelivery): o que, quando e quanto tempo levou (opcional).
+// Entrega extra (overdelivery): o que foi feito a mais e quando.
 export function NovoExtra({ parceria, hoje }: { parceria: string; hoje: string }) {
   const [r, acao] = useActionState(registrarExtra, VAZIO);
   return (
-    <form action={acao} className="grid gap-2 sm:grid-cols-[auto_8rem]">
+    <form action={acao} className="grid gap-2 sm:grid-cols-[1fr_auto]">
       <input type="hidden" name="parceria" value={parceria} />
-      <label className="text-sm sm:col-span-2">
-        <span className="text-apagado">O que foi feito a mais</span>
+      <label className="text-sm">
+        <span className="text-apagado">Tarefa feita a mais</span>
         <input
           name="descricao"
           required
@@ -629,13 +629,9 @@ export function NovoExtra({ parceria, hoje }: { parceria: string; hoje: string }
         <span className="text-apagado">Dia</span>
         <input type="date" name="dia" defaultValue={hoje} max={hoje} required className={`${CAMPO} mt-1`} />
       </label>
-      <label className="text-sm">
-        <span className="text-apagado">Tempo (opcional)</span>
-        <input name="tempo" placeholder="1h30" inputMode="text" className={`${CAMPO} mt-1`} />
-      </label>
       <div className="sm:col-span-2">
         <BotaoEnviar className="rounded-lg bg-power px-4 py-2 text-sm font-semibold hover:brightness-125">
-          Registrar extra
+          Registrar tarefa extra
         </BotaoEnviar>
         <Retorno r={r} />
       </div>
@@ -652,7 +648,7 @@ export function ApagarExtra({ parceria, id }: { parceria: string; id: string }) 
         type="button"
         disabled={indo}
         onClick={() => {
-          if (confirm("Apagar esse extra?")) ir(async () => setR(await apagarExtra(parceria, id)));
+          if (confirm("Apagar essa tarefa extra?")) ir(async () => setR(await apagarExtra(parceria, id)));
         }}
         className="text-xs text-apagado hover:text-power-claro"
       >
