@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import {
   CHECKLIST,
   ROTULO_TOQUE,
@@ -19,8 +19,10 @@ import {
 } from "@/lib/prospeccao";
 import {
   desfazerUltimoToque,
+  marcadosDeHoje,
   marcarItem,
   registrarToque,
+  toquesDeHoje,
   type ToqueDoDia,
 } from "./actions";
 
@@ -42,19 +44,19 @@ const ABAS = [
 export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosIniciais, transferencias }: Props) {
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>("registrar");
   const [hora, setHora] = useState(horaInicial);
-  // O que o banco já confirmou + os cliques ainda a caminho (a contagem sobe na hora).
-  const [confirmados, setConfirmados] = useState(toquesIniciais);
-  const [pendentes, setPendentes] = useState<ToqueDoDia[]>([]);
+  // A tela é a fonte da verdade enquanto tudo grava bem: cada clique muda na
+  // hora e o servidor grava por trás. A tela só relê o banco quando algo falha;
+  // trocar pelo que o servidor devolve a cada clique fazia o check piscar quando
+  // a SDR clicava rápido (a resposta de um clique chegava depois do seguinte).
+  const [toques, setToques] = useState<ToqueDoDia[]>(toquesIniciais);
   const [marcados, setMarcados] = useState(() => new Set(marcadosIniciais));
   const [erro, setErro] = useState("");
-  const [desfazendo, iniciarDesfazer] = useTransition();
 
   useEffect(() => {
     const relogio = setInterval(() => setHora(horaSP(new Date()).hora), 60_000);
     return () => clearInterval(relogio);
   }, []);
 
-  const toques = [...confirmados, ...pendentes];
   const c = contar(toques);
   const total = envios(c);
   const esperado = metaAte(hora);
@@ -62,23 +64,28 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
   const maiorBarra = Math.max(ENVIOS_ESCALA, ...barras.map((b) => b.envios));
   const prazo = proximoPrazo(marcados);
 
-  async function tocar(tipo: TipoToque) {
-    const novo = { tipo, criado_em: new Date().toISOString() };
-    setPendentes((p) => [...p, novo]);
-    setErro("");
-    const resposta = await registrarToque(tipo);
-    setPendentes((p) => p.filter((t) => t !== novo));
-    if (resposta.toques) setConfirmados(resposta.toques);
-    if (resposta.erro) setErro(resposta.erro);
+  async function falhou(mensagem: string) {
+    setErro(mensagem);
+    setToques(await toquesDeHoje());
   }
 
-  function desfazer() {
+  async function tocar(tipo: TipoToque) {
     setErro("");
-    iniciarDesfazer(async () => {
-      const resposta = await desfazerUltimoToque();
-      if (resposta.toques) setConfirmados(resposta.toques);
-      if (resposta.erro) setErro(resposta.erro);
+    setToques((t) => [...t, { tipo, criado_em: new Date().toISOString() }]);
+    const resposta = await registrarToque(tipo);
+    if (resposta.erro) await falhou(resposta.erro);
+  }
+
+  const podeDesfazer = toques.some((t) => t.tipo !== "agendamento");
+  async function desfazer() {
+    setErro("");
+    setToques((t) => {
+      let i = t.length - 1;
+      while (i >= 0 && t[i].tipo === "agendamento") i--;
+      return i < 0 ? t : [...t.slice(0, i), ...t.slice(i + 1)];
     });
+    const resposta = await desfazerUltimoToque();
+    if (resposta.erro) await falhou(resposta.erro);
   }
 
   return (
@@ -129,7 +136,7 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
             type="button"
             onClick={() => setAba(id)}
             aria-pressed={aba === id}
-            className={`rounded-lg py-2 ${aba === id ? "bg-cartao-2 font-semibold" : "text-apagado"}`}
+            className={`touch-manipulation rounded-lg py-2 ${aba === id ? "bg-cartao-2 font-semibold" : "text-apagado"}`}
           >
             {rotulo}
           </button>
@@ -150,7 +157,7 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
                 key={tipo}
                 type="button"
                 onClick={() => tocar(tipo)}
-                className="min-h-20 rounded-xl border border-borda bg-cartao p-4 text-left transition active:scale-[0.97] active:border-power"
+                className="min-h-20 touch-manipulation select-none rounded-xl border border-borda bg-cartao p-4 text-left transition active:scale-[0.97] active:border-power"
               >
                 <span className="block text-3xl font-semibold tabular-nums">{c[tipo]}</span>
                 <span className="text-sm text-apagado">{ROTULO_TOQUE[tipo]}</span>
@@ -160,10 +167,10 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
           <button
             type="button"
             onClick={desfazer}
-            disabled={desfazendo || !confirmados.length}
-            className="mt-4 w-full rounded-lg py-2 text-sm text-apagado hover:text-texto disabled:opacity-40"
+            disabled={!podeDesfazer}
+            className="mt-4 w-full touch-manipulation rounded-lg py-2 text-sm text-apagado hover:text-texto disabled:opacity-40"
           >
-            {desfazendo ? "Desfazendo…" : "Desfazer o último toque"}
+            Desfazer o último toque
           </button>
           <p className="mt-2 text-center text-xs text-apagado">
             Envio = fria + quente + follow-up. Conversão é o lead respondendo e não conta como envio.
@@ -183,8 +190,10 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
               return novo;
             });
             const resposta = await marcarItem(item, feito);
-            if (resposta.marcados) setMarcados(new Set(resposta.marcados));
-            if (resposta.erro) setErro(resposta.erro);
+            if (resposta.erro) {
+              setErro(resposta.erro);
+              setMarcados(new Set(await marcadosDeHoje()));
+            }
           }}
         />
       ) : null}
@@ -224,7 +233,7 @@ function Checklist({
             <ul className="mt-2">
               {grupo.itens.map(([id, texto]) => (
                 <li key={id}>
-                  <label className="flex cursor-pointer gap-3 border-t border-borda py-3 text-sm first:border-t-0">
+                  <label className="flex cursor-pointer touch-manipulation select-none gap-3 border-t border-borda py-3 text-sm first:border-t-0">
                     <input
                       type="checkbox"
                       checked={marcados.has(id)}

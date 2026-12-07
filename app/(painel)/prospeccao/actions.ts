@@ -5,33 +5,23 @@ import { itemDoChecklist, TIPOS_TOQUE, type TipoToque } from "@/lib/prospeccao";
 import { obterSessao } from "@/lib/sessao";
 
 export type ToqueDoDia = { tipo: string; criado_em: string };
-export type RespostaToques = { toques?: ToqueDoDia[]; erro?: string };
+export type Resposta = { erro?: string };
 
-async function toquesDeHoje() {
-  const { supabase, perfil } = await obterSessao();
-  const { data } = await supabase
-    .from("toques")
-    .select("tipo, criado_em")
-    .eq("sdr_id", perfil!.id)
-    .eq("dia", hoje())
-    .order("criado_em");
-  return data ?? [];
-}
-
-// Cada clique grava um toque e devolve a lista do dia, para a tela acertar a
-// contagem com o banco. Quem garante que é a própria SDR e que é "agora" é o banco.
-export async function registrarToque(tipo: TipoToque): Promise<RespostaToques> {
+// A tela já mostrou o clique (atualização otimista); a ação só grava e avisa se
+// falhou. Sem reler a lista a cada clique: era o que deixava o toque lento.
+// Quem garante que é a própria SDR e que é "agora" é o banco.
+export async function registrarToque(tipo: TipoToque): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "sdr") return { erro: "Só a SDR registra toques." };
   if (!TIPOS_TOQUE.includes(tipo)) return { erro: "Toque inválido." };
 
   const { error } = await supabase.from("toques").insert({ sdr_id: perfil.id, tipo });
-  if (error) return { erro: "Não gravou. Confira a internet e toque de novo." };
-  return { toques: await toquesDeHoje() };
+  return error ? { erro: "Não gravou. Confira a internet e toque de novo." } : {};
 }
 
-// Apaga o último toque de hoje (nunca um agendamento).
-export async function desfazerUltimoToque(): Promise<RespostaToques> {
+// Apaga o último toque de hoje (nunca um agendamento). As ações do Next rodam
+// uma de cada vez, na ordem dos cliques: um toque ainda a caminho grava antes.
+export async function desfazerUltimoToque(): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "sdr") return { erro: "Só a SDR desfaz toques." };
 
@@ -44,15 +34,27 @@ export async function desfazerUltimoToque(): Promise<RespostaToques> {
     .order("criado_em", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!ultimo) return { erro: "Nenhum toque hoje para desfazer.", toques: await toquesDeHoje() };
+  if (!ultimo) return { erro: "Nenhum toque hoje para desfazer." };
 
   const { error } = await supabase.from("toques").delete().eq("id", ultimo.id);
-  if (error) return { erro: "Não foi possível desfazer." };
-  return { toques: await toquesDeHoje() };
+  return error ? { erro: "Não foi possível desfazer." } : {};
+}
+
+// Lista do dia, para a tela se acertar com o banco depois de um erro.
+export async function toquesDeHoje(): Promise<ToqueDoDia[]> {
+  const { supabase, perfil } = await obterSessao();
+  if (!perfil) return [];
+  const { data } = await supabase
+    .from("toques")
+    .select("tipo, criado_em")
+    .eq("sdr_id", perfil.id)
+    .eq("dia", hoje())
+    .order("criado_em");
+  return data ?? [];
 }
 
 // Marca ou desmarca um item do checklist de hoje.
-export async function marcarItem(item: string, feito: boolean): Promise<{ marcados?: string[]; erro?: string }> {
+export async function marcarItem(item: string, feito: boolean): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "sdr") return { erro: "Só a SDR marca o checklist." };
   if (!itemDoChecklist(item)) return { erro: "Item inválido." };
@@ -63,12 +65,16 @@ export async function marcarItem(item: string, feito: boolean): Promise<{ marcad
         .from("checklist_marcas")
         .upsert({ sdr_id: perfil.id, dia, item }, { ignoreDuplicates: true })
     : await supabase.from("checklist_marcas").delete().match({ sdr_id: perfil.id, dia, item });
-  if (error) return { erro: "Não gravou. Confira a internet e tente de novo." };
+  return error ? { erro: "Não gravou. Confira a internet e tente de novo." } : {};
+}
 
+export async function marcadosDeHoje(): Promise<string[]> {
+  const { supabase, perfil } = await obterSessao();
+  if (!perfil) return [];
   const { data } = await supabase
     .from("checklist_marcas")
     .select("item")
     .eq("sdr_id", perfil.id)
-    .eq("dia", dia);
-  return { marcados: (data ?? []).map((m) => m.item) };
+    .eq("dia", hoje());
+  return (data ?? []).map((m) => m.item);
 }

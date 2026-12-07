@@ -1,7 +1,16 @@
 {
   "framework": "nextjs",
+  "regions": [
+    "gru1"
+  ],
   "crons": [
-    { "path": "/api/cron/backup", "schedule": "0 6 * * *" },
-    { "path": "/api/cron/entrega", "schedule": "0 10 * * *" }
+    {
+      "path": "/api/cron/backup",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/entrega",
+      "schedule": "0 10 * * *"
+    }
   ]
 }
