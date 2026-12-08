@@ -65,8 +65,54 @@ dialog {
 body {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
-  background: var(--color-fundo);
+  /* Fundo com profundidade (Ricardo, 08/12/2026: "mais agradável, nada muito
+     forte"): um brilho bem leve do vermelho da logo no alto e um clarão quase
+     invisível embaixo, fixos enquanto a página rola. */
+  background-color: var(--color-fundo);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgb(155 7 0 / 0.22), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, rgb(155 7 0 / 0.08), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 0% 60%, rgb(255 255 255 / 0.025), transparent 70%);
+  background-attachment: fixed;
   color: var(--color-texto);
   /* Sem isto a fonte desenha o zero como a letra "o" e D0 vira "Do". */
   font-variant-numeric: lining-nums;
+}
+
+/* Acabamento dos cartões e barras: um degradê leve de cima para baixo, um fio
+   de luz na borda de cima e sombra macia. Só imagem e sombra: a cor de fundo,
+   a borda e o destaque em vermelho continuam vindo das classes de cada tela. */
+@layer components {
+  .rounded-xl.bg-cartao,
+  .rounded-lg.bg-cartao {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 60%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 12px 32px -16px rgb(0 0 0 / 0.75);
+  }
+
+  header.bg-cartao {
+    background-color: rgb(26 26 26 / 0.72);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0));
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px -20px rgb(0 0 0 / 0.9);
+  }
+
+  nav.fixed.bg-cartao {
+    background-color: rgb(26 26 26 / 0.86);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 -10px 30px -18px rgb(0 0 0 / 0.9);
+  }
+
+  /* Botão principal: um brilho discreto do próprio vermelho. */
+  a.bg-power,
+  button.bg-power {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 8px 20px -10px rgb(155 7 0 / 0.8);
+  }
+
+  dialog[open] {
+    box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.9);
+  }
 }
