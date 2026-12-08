@@ -9,6 +9,7 @@ import {
   marcarPasso,
   registrarContato,
   salvarObjetivo,
+  salvarGuia,
   apagarCall,
   apagarExtra,
   registrarExtra,
@@ -304,6 +305,30 @@ export function MarcarTodosLidos() {
 
 // Modelo das entregas (admin).
 export type ItemModelo = { id: string; titulo: string; descricao: string; prazo_dias: number | null };
+
+// Link da guia de um D do playbook oficial. Campo controlado: depois de salvar
+// continua mostrando o link salvo.
+export function FormGuia({ dia, url }: { dia: number; url: string }) {
+  const [r, acao] = useActionState(salvarGuia, VAZIO);
+  const [valor, setValor] = useState(url);
+  return (
+    <form onSubmit={(e) => enviarSemLimpar(e, acao)} className="flex flex-wrap items-center gap-2">
+      <input type="hidden" name="dia" value={dia} />
+      <span className="w-10 shrink-0 text-sm font-semibold tabular-nums">D{dia}</span>
+      <input
+        name="url"
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
+        placeholder="Sem guia: cole aqui o link da guia deste D"
+        className={`${CAMPO} min-w-0 flex-1`}
+      />
+      <button type="submit" className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">
+        Salvar
+      </button>
+      <Retorno r={r} />
+    </form>
+  );
+}
 
 export function FormModelo({ item, ordem }: { item?: ItemModelo; ordem?: number }) {
   const [r, acao] = useActionState(salvarModelo, VAZIO);

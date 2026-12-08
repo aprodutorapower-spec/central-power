@@ -151,6 +151,28 @@ export async function salvarModelo(_a: Resultado, f: FormData): Promise<Resultad
   return { ok: id ? "Entrega salva." : "Entrega adicionada." };
 }
 
+// Link da guia do playbook oficial para um D (em branco: tira o link).
+export async function salvarGuia(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await obterSessao();
+  if (sessao.perfil?.papel !== "admin") return { erro: "Só o admin muda as guias." };
+  const dia = Number(f.get("dia"));
+  if (!Number.isInteger(dia) || dia < 0 || dia > 365) return { erro: "Dia inválido." };
+  const url = String(f.get("url") ?? "").trim();
+  const { supabase } = sessao;
+  if (!url) {
+    const { error } = await supabase.from("playbook_guias").delete().eq("dia", dia);
+    if (error) return { erro: "Não foi possível tirar o link. Tente de novo." };
+    revalidatePath("/clientes", "layout");
+    return { ok: "Link tirado." };
+  }
+  if (!url.startsWith("https://docs.google.com/")) return { erro: "Cole o link do documento do Google (docs.google.com)." };
+  if (!url.includes("tab=")) return { erro: "Esse link abre o documento, não a guia. Na guia do D, use os três pontinhos > Copiar link." };
+  const { error } = await supabase.from("playbook_guias").upsert({ dia, url, atualizado_em: new Date().toISOString() });
+  if (error) return { erro: "Não foi possível salvar. Tente de novo." };
+  revalidatePath("/clientes", "layout");
+  return { ok: "Link salvo." };
+}
+
 // Grava a ordem da lista inteira (assim itens com a mesma ordem não travam).
 export async function reordenarModelo(ids: string[]) {
   const sessao = await obterSessao();

@@ -90,7 +90,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   await supabase.rpc("marcar_notificacoes_lidas", { p_parceria: id });
 
   const lead_id = cliente.lead_id ?? "00000000-0000-0000-0000-000000000000";
-  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos, { data: passosBrutos }, { data: contatos }, { data: extrasBrutos }] =
+  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos, { data: passosBrutos }, { data: contatos }, { data: extrasBrutos }, { data: guiasBrutas }] =
     await Promise.all([
       supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", lead_id).maybeSingle(),
       supabase.rpc("pessoas_da_parceria", { p_parceria: id }),
@@ -100,13 +100,15 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
       supabase.from("leads").select(CAMPOS_INDICACAO).eq("parceria_indicou_id", id).order("criado_em"),
       headers(),
-      supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por, passo_modelos(link)").eq("parceria_id", id).order("dia").order("ordem"),
+      supabase.from("parceria_passos").select("id, dia, titulo, quem, tipo, ordem, prazo, feito_em, feito_por").eq("parceria_id", id).order("dia").order("ordem"),
       supabase.from("parceria_contatos").select("id, dia, como, nota, criado_por").eq("parceria_id", id).order("dia", { ascending: false }),
       supabase.from("parceria_extras").select("id, dia, descricao, feito_por").eq("parceria_id", id).order("dia", { ascending: false }).order("criado_em", { ascending: false }),
+      supabase.from("playbook_guias").select("dia, url"),
     ]);
   const extras = (extrasBrutos ?? []) as { id: string; dia: string; descricao: string; feito_por: string | null }[];
 
-  const passos = (passosBrutos ?? []) as unknown as PassoLido[];
+  const passos = (passosBrutos ?? []) as PassoLido[];
+  const guias = new Map(((guiasBrutas ?? []) as { dia: number; url: string }[]).map((g) => [g.dia, g.url]));
   const meta = metaInterna(cliente.inicio);
   const faltamMeta = diasEntre(hoje, meta);
   const diaAtual = diasEntre(cliente.inicio, hoje);
@@ -450,14 +452,15 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                         ) : null}
                       </p>
                     </div>
-                    {p.passo_modelos?.link ? (
-                      <BotaoCopiar
-                        texto={p.passo_modelos.link}
+                    {guias.get(p.dia) ? (
+                      <a
+                        href={guias.get(p.dia)}
+                        target="_blank"
+                        rel="noreferrer"
                         className="toque-livre relative shrink-0 rounded-lg border border-borda px-3 py-1 text-xs after:absolute after:-inset-2 hover:border-power"
                       >
-                        <span className="sm:hidden">Copiar link</span>
-                        <span className="hidden sm:inline">Copiar link do formulário</span>
-                      </BotaoCopiar>
+                        Abrir playbook
+                      </a>
                     ) : null}
                   </li>
                 );

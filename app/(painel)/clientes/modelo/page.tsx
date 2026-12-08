@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { obterSessao } from "@/lib/sessao";
-import { FormModelo, MoverModelo, TirarModelo, type ItemModelo } from "../pecas";
+import { FormGuia, FormModelo, MoverModelo, TirarModelo, type ItemModelo } from "../pecas";
 
 // Entregas padrão da parceria (só admin). Cada venda nova copia esta lista;
 // mudar aqui não altera clientes que já começaram.
@@ -15,6 +15,12 @@ export default async function ModeloDeEntregas() {
     .order("ordem")
     .order("criado_em");
   const itens = (data ?? []) as (ItemModelo & { ordem: number })[];
+  const [{ data: passos }, { data: guiasBrutas }] = await Promise.all([
+    supabase.from("passo_modelos").select("dia").eq("ativo", true),
+    supabase.from("playbook_guias").select("dia, url"),
+  ]);
+  const guias = new Map(((guiasBrutas ?? []) as { dia: number; url: string }[]).map((g) => [g.dia, g.url]));
+  const dias = [...new Set([...(passos ?? []).map((p) => p.dia as number), ...guias.keys()])].sort((a, b) => a - b);
   const ids = itens.map((i) => i.id);
 
   return (
@@ -46,6 +52,20 @@ export default async function ModeloDeEntregas() {
       <section className="mt-8 rounded-xl border border-dashed border-borda p-4">
         <h2 className="mb-3 font-semibold">Nova entrega</h2>
         <FormModelo ordem={itens.length + 1} />
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold">Guias do playbook por dia</h2>
+        <p className="mt-1 text-sm text-apagado">
+          Na linha do tempo, todo passo de um D com guia ganha o botão &quot;Abrir playbook&quot;, que abre direto a guia
+          daquele D. Para pegar o link: no documento do playbook, passe o mouse na guia do D, clique nos três pontinhos
+          e em &quot;Copiar link&quot;. Apagar o link e salvar tira o botão.
+        </p>
+        <div className="mt-4 space-y-2 rounded-xl border border-borda bg-cartao p-4">
+          {dias.map((d) => (
+            <FormGuia key={d} dia={d} url={guias.get(d) ?? ""} />
+          ))}
+        </div>
       </section>
     </div>
   );

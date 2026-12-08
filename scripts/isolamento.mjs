@@ -781,6 +781,17 @@ async function testarLeads() {
   const { error: criouLink } = await closer1.cliente
     .from("links_venda").insert({ valor: 1, url: "https://exemplo.com" });
   confere("closer não cria link de venda", !!criouLink);
+  // Guias do playbook: estrategista e admin leem; só o admin grava.
+  const { data: guiasEst } = await estrategista.cliente.from("playbook_guias").select("dia");
+  confere("estrategista lê as guias do playbook", (guiasEst?.length ?? 0) >= 1);
+  const { data: guiasSdr } = await sdr1.cliente.from("playbook_guias").select("dia");
+  confere("SDR não lê as guias do playbook", !guiasSdr?.length);
+  const { data: editouGuia } = await estrategista.cliente
+    .from("playbook_guias").update({ url: "https://docs.google.com/x?tab=t.1" }).eq("dia", guiasEst?.[0]?.dia ?? -1).select("dia");
+  confere("estrategista não muda guia", !editouGuia?.length);
+  const { error: criouGuia } = await estrategista.cliente
+    .from("playbook_guias").insert({ dia: 364, url: "https://docs.google.com/x?tab=t.1" });
+  confere("estrategista não cria guia", !!criouGuia);
   const { data: ofertasSdr } = await sdr1.cliente.from("ofertas").select("id");
   confere("SDR não lê ofertas", !ofertasSdr?.length);
   const { data: ofertasEst } = await estrategista.cliente.from("ofertas").select("id");
