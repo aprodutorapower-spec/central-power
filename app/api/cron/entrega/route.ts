@@ -2,7 +2,7 @@ import { criarClienteAdmin } from "@/lib/supabase/admin";
 
 // Avisos da manhã do playbook (agendada no vercel.json): entrega a 7 dias do
 // prazo avisa o titular; entrega vencida avisa o titular e os admins; call ou
-// gate vencido sem check avisa o titular; D75 sem conclusão avisa os admins.
+// conferência (tipo gate) vencida sem check avisa o titular; D75 sem conclusão avisa os admins.
 // Cada aviso sai uma vez só (a função marca o que já avisou).
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;

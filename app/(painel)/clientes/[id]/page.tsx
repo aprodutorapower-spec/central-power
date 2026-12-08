@@ -419,7 +419,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
               </span>
             </div>
             <p className="mt-1 text-sm text-apagado">
-              Dias corridos a partir da venda (D0). Calls e gates (pontos de verificação) vencidos sem check avisam o
+              Dias corridos a partir da venda (D0). Calls e conferências vencidas sem check avisam o
               estrategista na manhã seguinte.
             </p>
             <ol className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao">
@@ -433,7 +433,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                       <p className={`text-sm ${p.feito_em ? "text-apagado line-through" : ""}`}>
                         {p.tipo !== "passo" ? (
                           <span className={`mr-2 rounded px-1.5 py-0.5 text-xs ${p.tipo === "call" ? "bg-power/25" : "bg-cartao-2"}`}>
-                            {p.tipo === "call" ? "Call" : "Gate"}
+                            {p.tipo === "call" ? "Call" : "Conferência"}
                           </span>
                         ) : null}
                         {p.titulo}
