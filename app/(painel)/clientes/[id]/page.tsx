@@ -427,7 +427,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                 const atrasado = !p.feito_em && p.prazo < hoje;
                 const hojeOuLogo = !p.feito_em && !atrasado && diasEntre(hoje, p.prazo) <= 2;
                 return (
-                  <li key={p.id} className="flex gap-3 px-4 py-3">
+                  <li key={p.id} className="flex items-center gap-3 px-4 py-3">
                     <CheckDoPasso parceria={id} id={p.id} feito={Boolean(p.feito_em)} podeMexer={podeMexer} />
                     <div className="min-w-0 flex-1">
                       <p className={`text-sm ${p.feito_em ? "text-apagado line-through" : ""}`}>
@@ -438,16 +438,6 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                         ) : null}
                         {p.titulo}
                       </p>
-                      {p.passo_modelos?.link && !p.feito_em ? (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
-                          <a href={p.passo_modelos.link} target="_blank" rel="noreferrer" className="break-all text-power-claro underline">
-                            {p.passo_modelos.link}
-                          </a>
-                          <BotaoCopiar texto={p.passo_modelos.link} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
-                            Copiar o link do formulário
-                          </BotaoCopiar>
-                        </div>
-                      ) : null}
                       <p className="mt-0.5 text-xs text-apagado">
                         D{p.dia} · {formatarData(p.prazo)}
                         {p.quem ? ` · ${p.quem}` : ""}
@@ -460,6 +450,15 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                         ) : null}
                       </p>
                     </div>
+                    {p.passo_modelos?.link ? (
+                      <BotaoCopiar
+                        texto={p.passo_modelos.link}
+                        className="toque-livre relative shrink-0 rounded-lg border border-borda px-3 py-1 text-xs after:absolute after:-inset-2 hover:border-power"
+                      >
+                        <span className="sm:hidden">Copiar link</span>
+                        <span className="hidden sm:inline">Copiar link do formulário</span>
+                      </BotaoCopiar>
+                    ) : null}
                   </li>
                 );
               })}

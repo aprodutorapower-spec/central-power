@@ -50,7 +50,7 @@ Depois da mensagem, separado por uma linha com `---`, escreva **Pontos para conf
 5. **Responsáveis pelo nome**: o expert pelo primeiro nome; da Power, o estrategista titular, o de apoio, o Ricardo, o Mac ou o Haron, conforme a transcrição.
 6. **Nada de informação interna na mensagem do grupo**: metas da equipe, bônus, avaliações sobre o expert ou comentários feitos com o expert fora da sala vão só para Pontos para confirmar, se forem relevantes.
 7. **Curto**: a mensagem inteira deve caber numa tela de celular sempre que possível. Prefira 3 a 6 tarefas por lado; se houver mais, junte as pequenas.
-8. **Serve para qualquer call do playbook**: C1 onboarding (objetivos, expectativas, lista de asks), C2 produto, C3 PDF de vendas, C4 Berry e Links, C5 IA de roteiros, C6 planejamento do ano, C7 e C8 acompanhamento, e a call de NPS.
+8. **Serve para qualquer call do playbook**: C1 boas-vindas (objetivos, expectativas, lista do que o expert precisa mandar), C2 produto, C3 PDF de vendas, C4 Berry e Links, C5 IA de roteiros, C6 planejamento do ano, C7 e C8 acompanhamento, e a call de NPS.
 
 ## Lembretes do playbook que a ata deve refletir quando aparecerem na call
 
