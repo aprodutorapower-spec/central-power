@@ -702,6 +702,10 @@ async function testarLeads() {
     p_lead: l1, p_closer: closer1.perfilId, p_inicio: as("16:00"), p_motivo: "pediu",
   });
   confere("SDR dona remarca antes do horário", !remarcou);
+  const { error: liberouAlheio } = await sdr2.cliente.rpc("pedir_remarcacao", { p_lead: l1, p_motivo: "" });
+  confere("outra SDR não libera o horário do lead", codigo(liberouAlheio).includes("LEAD_INVALIDO"));
+  const { error: closerLibera } = await closer1.cliente.rpc("pedir_remarcacao", { p_lead: l1, p_motivo: "" });
+  confere("closer não usa a liberação da SDR", Boolean(closerLibera));
 
   const { error: statusAlheio } = await closer2.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "realizada" });
   confere("outra closer não move o lead", codigo(statusAlheio).includes("LEAD_INVALIDO"));

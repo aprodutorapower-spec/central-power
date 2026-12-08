@@ -80,6 +80,19 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
   redirect(`/prospeccao/calls?ok=${aviso}`);
 }
 
+// O lead pediu para mudar, mas ainda não escolheu outro horário: a call sai da
+// agenda da closer (e do Google) e volta para "Calls para marcar".
+export async function liberarHorario(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR muda isso." };
+  const lead = texto(f, "lead");
+  const { error } = await sessao.supabase.rpc("pedir_remarcacao", { p_lead: lead, p_motivo: texto(f, "motivo") });
+  if (error) return { erro: mensagemDeErro(error) };
+  await refletirCall(lead);
+  revalidatePath("/prospeccao", "layout");
+  redirect("/prospeccao/calls?ok=liberada");
+}
+
 export async function mudarRetomar(_anterior: Resultado, f: FormData): Promise<Resultado> {
   const sessao = await daSdr();
   if (!sessao) return { erro: "Só a SDR muda isso." };

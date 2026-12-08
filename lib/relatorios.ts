@@ -239,7 +239,9 @@ export function aceites(p: Periodo, eventos: EventoDoLead[], leads: LeadDoRelato
 // Remarcações pedidas pelo lead (feitas pela SDR antes da call). As que a
 // closer fez arrastando no Google não entram.
 export const remarcadas = (p: Periodo, eventos: EventoDoLead[]) =>
-  eventos.filter((e) => e.tipo === "remarcou" && e.detalhe?.origem !== "google" && dentro(e.criado_em, p)).length;
+  eventos.filter(
+    (e) => (e.tipo === "remarcou" || e.tipo === "pediu_remarcar") && e.detalhe?.origem !== "google" && dentro(e.criado_em, p),
+  ).length;
 
 // ---------- Funil ----------
 

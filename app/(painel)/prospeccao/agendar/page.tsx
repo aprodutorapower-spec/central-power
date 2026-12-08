@@ -6,7 +6,7 @@ import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando, NOME_STATUS, type StatusLead } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../../dados-vendas";
-import { FormularioAgendar } from "./formulario-agendar";
+import { FormularioAgendar, LiberarHorario } from "./formulario-agendar";
 
 // Agendar call: lead novo, lead que voltou para marcar (?lead=), remarcação a
 // pedido do lead (?lead=&remarcar=sim) ou a partir de uma reserva (?reserva=).
@@ -86,6 +86,7 @@ export default async function AgendarPage({ searchParams }: PageProps<"/prospecc
           reserva={reserva}
         />
       )}
+      {remarcar && lead?.status === "agendado" && closers.length ? <LiberarHorario lead={lead.id} /> : null}
     </div>
   );
 }

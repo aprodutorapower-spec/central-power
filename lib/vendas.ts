@@ -209,6 +209,8 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
       return `Remarcada de ${quando(d.de_inicio)} para ${quando(d.inicio)} com ${nome(d.closer_id)}${
         d.motivo ? ` (${d.motivo})` : ""
       }${d.origem === "google" ? ", pela Google Agenda" : ""}`;
+    case "pediu_remarcar":
+      return `Lead pediu para remarcar a call de ${quando(d.de_inicio)}, sem novo horário${d.motivo ? ` (${d.motivo})` : ""}`;
     case "aceitou":
       return "Aceitou a call, sem horário";
     case "desistiu":

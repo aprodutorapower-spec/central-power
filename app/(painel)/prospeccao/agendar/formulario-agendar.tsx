@@ -10,7 +10,7 @@ import {
 } from "@/lib/agenda-closers";
 import { diaDe, somarDias } from "@/lib/datas";
 import { formatarQuando, ORIGENS, PERFIS_ORIGEM, retomarPadrao } from "@/lib/vendas";
-import { agendar, reservar, type Resultado } from "../calls-actions";
+import { agendar, liberarHorario, reservar, type Resultado } from "../calls-actions";
 
 const VAZIO: Resultado = {};
 const CAMPO =
@@ -317,5 +317,42 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
         </div>
       ) : null}
     </form>
+  );
+}
+
+// Remarcação sem horário novo: o lead ainda vai ver outro dia.
+export function LiberarHorario({ lead }: { lead: string }) {
+  const [estado, acao, enviando] = useActionState<Resultado, FormData>(liberarHorario, {});
+  const [aberto, setAberto] = useState(false);
+  return (
+    <section className="mt-8 rounded-xl border border-borda bg-cartao p-4">
+      <h2 className="font-semibold">O lead ainda não escolheu outro horário?</h2>
+      <p className="mt-1 text-sm text-apagado">
+        Libere o horário: a call sai da agenda da closer (e da Google Agenda dela) e o lead fica em &quot;Calls para
+        marcar&quot; até você combinar o novo horário.
+      </p>
+      {aberto ? (
+        <form action={acao} className="mt-3 space-y-3">
+          <input type="hidden" name="lead" value={lead} />
+          <label className="block">
+            <span className={ROTULO}>Motivo</span>
+            <input name="motivo" placeholder="Ex.: vai ver a agenda e me avisa" className={CAMPO} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={enviando} className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125 disabled:opacity-60">
+              {enviando ? "Liberando..." : "Sim, liberar o horário"}
+            </button>
+            <button type="button" onClick={() => setAberto(false)} className="rounded-lg border border-borda px-4 py-2 hover:border-power">
+              Cancelar
+            </button>
+          </div>
+          {estado.erro ? <p className="text-sm text-power-claro">{estado.erro}</p> : null}
+        </form>
+      ) : (
+        <button type="button" onClick={() => setAberto(true)} className="mt-3 rounded-lg border border-borda px-4 py-2 text-sm hover:border-power">
+          Liberar o horário e marcar depois
+        </button>
+      )}
+    </section>
   );
 }

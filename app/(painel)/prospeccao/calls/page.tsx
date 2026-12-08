@@ -15,7 +15,8 @@ import { AcoesDoAceite, SoltarReserva, Transferir } from "./acoes";
 
 const AVISOS: Record<string, string> = {
   agendada: "Call agendada. Ela já aparece no CRM da closer.",
-  remarcada: "Call remarcada.",
+  remarcada: "Call remarcada. Na Google Agenda da closer o horário já mudou também.",
+  liberada: "Horário liberado na agenda da closer. O lead está em \"Calls para marcar\" até escolher outro horário.",
   aceite: "Aceite registrado. O lead está em \"Aceitaram sem agenda\".",
   transferido: "Lead transferido. Ele agora aparece nas calls da outra SDR.",
   desistiu: "Marcado como desistiu.",
@@ -164,7 +165,16 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
             detalhe={`${NOME_STATUS[statusEfetivo(l.status, l.inicio, agora)]}${
               l.inicio ? ` · call ${formatarQuando(l.inicio)}` : ""
             }${closer(l) ? ` com ${closer(l)}` : ""}${l.sdr_id !== l.sdr_origem_id ? " · recebido" : ""}`}
-          />
+          >
+            {l.status === "agendado" ? (
+              <Link
+                href={`/prospeccao/agendar?lead=${l.id}&remarcar=sim`}
+                className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+              >
+                Remarcar
+              </Link>
+            ) : null}
+          </Linha>
         ))}
       </Secao>
     </div>

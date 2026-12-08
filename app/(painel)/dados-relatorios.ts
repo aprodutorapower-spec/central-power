@@ -39,7 +39,7 @@ export async function dadosDesde(supabase: Supabase, desde: string, comToques = 
       supabase
         .from("lead_eventos")
         .select("lead_id, tipo, criado_em, quem, detalhe")
-        .in("tipo", ["aceitou", "agendou", "remarcou"])
+        .in("tipo", ["aceitou", "agendou", "remarcou", "pediu_remarcar"])
         .gte("criado_em", x)
         .order("id")
         .range(de, ate),
