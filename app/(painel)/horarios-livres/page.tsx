@@ -42,7 +42,7 @@ export default async function HorariosLivresPage({
   const dias = Array.from({ length: DIAS_DA_AGENDA }, (_, i) => somarDias(dia, i));
   const semanas = [dias.slice(0, 7), dias.slice(7, 14)];
   const semana = params.semana === "2" ? 1 : 0;
-  const mostrados = closer ? closers.filter((c) => c.id === closer) : closers;
+  const nomeDe = new Map(closers.map((c) => [c.id, c.nome]));
 
   const link = (mudar: { closer?: string; semana?: number }) => {
     const q = new URLSearchParams();
@@ -114,54 +114,52 @@ export default async function HorariosLivresPage({
         <p className="ml-auto text-xs text-apagado">Horário de Brasília</p>
       </div>
 
-      {mostrados.map((c) => {
-        const deste = livres.filter((h) => h.closer_id === c.id);
-        const naSemana = deste.filter((h) => semanas[semana].includes(diaDe(h.inicio))).length;
-        return (
-          <section key={c.id} className="mt-4 rounded-xl border border-borda bg-cartao p-4 sm:p-5">
-            <div className="flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-full bg-power font-semibold">
-                {c.nome.slice(0, 1).toUpperCase()}
-              </span>
-              <h2 className="text-lg font-semibold">{c.nome}</h2>
-              <span className="text-sm text-apagado">
-                · {naSemana} {naSemana === 1 ? "horário livre" : "horários livres"} na semana
-              </span>
-            </div>
-            <div className="-mx-1 mt-4 overflow-x-auto px-1 pb-1">
-              <div className="grid min-w-[42rem] grid-cols-7 gap-2">
-                {semanas[semana].map((d) => {
-                  const r = rotuloDia(d);
-                  const doDia = deste.filter((h) => diaDe(h.inicio) === d);
-                  return (
-                    <div key={d} className="flex flex-col items-stretch gap-2">
-                      <div className="pb-1 text-center">
-                        <p className="text-[11px] text-apagado">{r.semana}</p>
-                        <p className="text-xl tabular-nums">{r.numero}</p>
+      {/* Uma grade só (Ricardo, 08/12/2026): todos os closers juntos, ou só o
+          do filtro lá em cima. Cada horário mostra quem está livre nele. */}
+      <section className="mt-4 rounded-xl border border-borda bg-cartao p-4 sm:p-5">
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <div className="grid min-w-[42rem] grid-cols-7 gap-2">
+            {semanas[semana].map((d) => {
+              const r = rotuloDia(d);
+              const porHora = new Map<string, string[]>();
+              for (const h of livres) {
+                if (diaDe(h.inicio) !== d) continue;
+                const hh = hora(h.inicio);
+                porHora.set(hh, [...(porHora.get(hh) ?? []), nomeDe.get(h.closer_id) ?? "Closer"]);
+              }
+              const horas = [...porHora.keys()].sort();
+              return (
+                <div key={d} className="flex flex-col items-stretch gap-2">
+                  <div className="pb-1 text-center">
+                    <p className="text-[11px] text-apagado">{r.semana}</p>
+                    <p className="text-xl tabular-nums">{r.numero}</p>
+                  </div>
+                  {horas.length ? (
+                    horas.map((hh) => (
+                      <div
+                        key={hh}
+                        className="rounded-2xl border border-borda bg-cartao-2/40 px-1.5 py-2 text-center"
+                      >
+                        <p className="text-sm font-semibold tabular-nums">{hh}</p>
+                        {closer ? null : (
+                          <p className="mt-0.5 text-[11px] leading-tight text-apagado">
+                            {porHora.get(hh)!.sort().join(" · ")}
+                          </p>
+                        )}
                       </div>
-                      {doDia.length ? (
-                        doDia.map((h) => (
-                          <span
-                            key={h.inicio}
-                            className="rounded-full border border-borda bg-cartao-2/40 py-2 text-center text-sm tabular-nums text-texto"
-                          >
-                            {hora(h.inicio)}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="py-2 text-center text-apagado" aria-label="Sem horário livre">
-                          —
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-        );
-      })}
-      {mostrados.length === 0 ? <p className="mt-4 text-sm text-apagado">Nenhum closer ativo.</p> : null}
+                    ))
+                  ) : (
+                    <span className="py-2 text-center text-apagado" aria-label="Sem horário livre">
+                      —
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+      {closers.length === 0 ? <p className="mt-4 text-sm text-apagado">Nenhum closer ativo.</p> : null}
     </div>
   );
 }
