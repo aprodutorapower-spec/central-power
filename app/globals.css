@@ -15,7 +15,8 @@
   /* Semáforo: usados apenas onde a cor carrega significado. */
   --color-ok: #22c55e;
   --color-atencao: #fadb14;
-  --font-sans: var(--font-syne), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-titulo: var(--font-syne), system-ui, -apple-system, sans-serif;
 }
 
 html {
@@ -70,13 +71,22 @@ body {
      invisível embaixo, fixos enquanto a página rola. */
   background-color: var(--color-fundo);
   background-image:
-    radial-gradient(ellipse 70% 45% at 50% -8%, rgb(155 7 0 / 0.22), transparent 70%),
-    radial-gradient(ellipse 50% 40% at 100% 100%, rgb(155 7 0 / 0.08), transparent 70%),
-    radial-gradient(ellipse 60% 50% at 0% 60%, rgb(255 255 255 / 0.025), transparent 70%);
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgb(155 7 0 / 0.12), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, rgb(155 7 0 / 0.05), transparent 70%);
   background-attachment: fixed;
   color: var(--color-texto);
   /* Sem isto a fonte desenha o zero como a letra "o" e D0 vira "Do". */
   font-variant-numeric: lining-nums;
+  line-height: 1.55;
+}
+
+/* Títulos na letra da marca; textos na letra de leitura. */
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-titulo);
+    letter-spacing: -0.01em;
+  }
 }
 
 /* Acabamento dos cartões e barras: um degradê leve de cima para baixo, um fio
@@ -96,6 +106,12 @@ body {
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0));
     backdrop-filter: blur(12px);
     box-shadow: 0 10px 30px -20px rgb(0 0 0 / 0.9);
+  }
+
+  aside.bg-cartao {
+    background-color: rgb(22 22 22 / 0.9);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.025), rgb(255 255 255 / 0));
+    box-shadow: 10px 0 30px -24px rgb(0 0 0 / 0.9);
   }
 
   nav.fixed.bg-cartao {

@@ -69,101 +69,41 @@ function itemAtual(itens: ItemMenu[], pagina: string) {
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
-const LINK_TOPO = (ativo: boolean) =>
-  ativo ? "border-b-2 border-power pb-0.5 font-semibold" : "pb-0.5 text-apagado hover:text-texto";
-
-// Do tablet para cima o menu fica no topo; no celular quem navega é o MenuInferior.
-export function Menu({ itens }: { itens: ItemMenu[] }) {
+// Menu lateral (Ricardo, 08/12/2026: "ao invés de menu superior, deixe menu
+// lateral"). Do tablet para cima; no celular continua a barra de baixo. As
+// pastas ficam sempre abertas, com o nome da pasta como título da seção.
+export function MenuLateral({ itens }: { itens: ItemMenu[] }) {
   const pagina = usePathname();
   const atual = itemAtual(itens, pagina);
+  const link = (item: ItemMenu) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      aria-current={item === atual ? "page" : undefined}
+      className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+        item === atual
+          ? "bg-cartao-2 font-medium text-texto before:absolute before:inset-y-2 before:-left-3 before:w-0.5 before:rounded-full before:bg-power"
+          : "text-apagado hover:bg-cartao-2/60 hover:text-texto"
+      }`}
+    >
+      <Icone nome={item.icone} />
+      <span className="truncate">{item.rotulo}</span>
+    </Link>
+  );
 
   return (
-    <nav className="hidden w-full flex-wrap items-center gap-x-5 gap-y-2 text-sm md:flex">
+    <nav className="flex flex-col gap-0.5" aria-label="Menu">
       {entradas(itens).map((e) =>
         e.tipo === "item" ? (
-          <Link
-            key={e.item.href}
-            href={e.item.href}
-            aria-current={e.item === atual ? "page" : undefined}
-            className={LINK_TOPO(e.item === atual)}
-          >
-            {e.item.rotulo}
-          </Link>
+          link(e.item)
         ) : (
-          <PastaDoTopo key={e.rotulo} rotulo={e.rotulo} itens={e.itens} atual={atual} pagina={pagina} />
+          <div key={e.rotulo} className="mt-4 flex flex-col gap-0.5 first:mt-0">
+            <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-apagado/70">{e.rotulo}</p>
+            {e.itens.map(link)}
+          </div>
         ),
       )}
     </nav>
-  );
-}
-
-function PastaDoTopo({
-  rotulo,
-  itens,
-  atual,
-  pagina,
-}: {
-  rotulo: string;
-  itens: ItemMenu[];
-  atual: ItemMenu | undefined;
-  pagina: string;
-}) {
-  const [aberta, setAberta] = useState(false);
-  const caixa = useRef<HTMLDivElement>(null);
-  const ativa = atual ? itens.includes(atual) : false;
-
-  // Fecha ao trocar de página, ao clicar fora e com Esc.
-  const [paginaVista, setPaginaVista] = useState(pagina);
-  if (paginaVista !== pagina) {
-    setPaginaVista(pagina);
-    setAberta(false);
-  }
-  useEffect(() => {
-    if (!aberta) return;
-    const fora = (ev: MouseEvent) => {
-      if (caixa.current && !caixa.current.contains(ev.target as Node)) setAberta(false);
-    };
-    const tecla = (ev: KeyboardEvent) => ev.key === "Escape" && setAberta(false);
-    document.addEventListener("mousedown", fora);
-    document.addEventListener("keydown", tecla);
-    return () => {
-      document.removeEventListener("mousedown", fora);
-      document.removeEventListener("keydown", tecla);
-    };
-  }, [aberta]);
-
-  return (
-    <div ref={caixa} className="relative">
-      <button
-        type="button"
-        onClick={() => setAberta((a) => !a)}
-        aria-expanded={aberta}
-        className={`toque-livre flex items-center gap-1 ${LINK_TOPO(ativa)}`}
-      >
-        {rotulo}
-        <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-3.5 w-3.5 transition ${aberta ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {aberta ? (
-        <div className="absolute left-0 top-full z-40 mt-2 min-w-56 rounded-xl border border-borda bg-cartao p-1.5 shadow-lg">
-          {itens.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setAberta(false)}
-              aria-current={item === atual ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
-                item === atual ? "bg-cartao-2 font-semibold" : "text-apagado hover:bg-cartao-2 hover:text-texto"
-              }`}
-            >
-              <Icone nome={item.icone} />
-              {item.rotulo}
-            </Link>
-          ))}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

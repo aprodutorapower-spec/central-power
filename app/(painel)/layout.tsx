@@ -6,7 +6,7 @@ import { supabaseConfigurado } from "@/lib/supabase/server";
 import { AvisoConfiguracao } from "../aviso-configuracao";
 import { sair } from "../login/actions";
 import { BotaoEnviar } from "@/app/botao-enviar";
-import { AtualizarAoVoltar, ConviteInstalar, Menu, MenuInferior } from "./interacoes";
+import { AtualizarAoVoltar, ConviteInstalar, MenuInferior, MenuLateral } from "./interacoes";
 
 export default async function PainelLayout({ children }: LayoutProps<"/">) {
   if (!supabaseConfigurado()) return <AvisoConfiguracao />;
@@ -17,50 +17,70 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
   const admin = perfil?.papel === "admin";
   const menu = menuDoPapel(perfil?.papel);
 
+  const subtitulo = admin || perfil?.papel === "estrategista" ? "Controle de Lançamentos" : "Parcerias";
+  const conta = (
+    <Link href="/conta" className="block min-w-0 truncate text-sm text-apagado hover:text-texto">
+      {perfil?.nome ?? "Minha conta"}
+      {perfil && perfil.papel !== "estrategista" ? ` · ${NOME_DO_PAPEL[perfil.papel]}` : ""}
+    </Link>
+  );
+  const botaoSair = (
+    <form action={sair}>
+      <BotaoEnviar className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">Sair</BotaoEnviar>
+    </form>
+  );
+
   return (
     <>
       <AtualizarAoVoltar />
-      <header className="border-b border-borda bg-cartao pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6 md:py-4">
-          <Link href="/" className="flex shrink-0 items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo-power.png" alt="Power" className="h-6 w-auto" />
-            <span className="hidden text-sm text-apagado md:inline">
-              {admin || perfil?.papel === "estrategista" ? "Controle de Lançamentos" : "Parcerias"}
-            </span>
-          </Link>
-          <div className="flex min-w-0 flex-1 items-center justify-end gap-4 text-sm">
-            <Link href="/conta" className="min-w-0 truncate text-apagado hover:text-texto">
-              {perfil?.nome ?? "Minha conta"}
-              {perfil && perfil.papel !== "estrategista" ? ` · ${NOME_DO_PAPEL[perfil.papel]}` : ""}
-            </Link>
-            <form action={sair}>
-              <BotaoEnviar className="rounded-lg border border-borda px-3 py-1.5 hover:border-power">
-                Sair
-              </BotaoEnviar>
-            </form>
-          </div>
-          {/* Com uma tela só, menu não ajuda: some. */}
-          {perfil && menu.length > 1 ? <Menu itens={menu} /> : null}
+      {/* Tablet e computador: menu lateral fixo à esquerda. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-borda bg-cartao md:flex">
+        <Link href="/" className="block px-6 pb-5 pt-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-power.png" alt="Power" className="h-6 w-auto" />
+          <span className="mt-2 block text-xs text-apagado">{subtitulo}</span>
+        </Link>
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
+          {perfil && menu.length > 1 ? <MenuLateral itens={menu} /> : null}
         </div>
-      </header>
-      {/* No celular o fim da página sobra acima da barra de baixo. */}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:py-8">
-        {perfil ? (
-          <>
-            <ConviteInstalar />
-            {children}
-          </>
-        ) : (
-          <div className="rounded-xl border border-borda bg-cartao p-8">
-            <h1 className="text-xl font-semibold">Acesso ainda não liberado</h1>
-            <p className="mt-2 text-sm text-apagado">
-              Seu login funciona, mas seu usuário ainda não foi liberado no
-              sistema. Fale com o Ricardo.
-            </p>
+        <div className="flex items-center justify-between gap-3 border-t border-borda px-4 py-4">
+          {conta}
+          {botaoSair}
+        </div>
+      </aside>
+
+      <div className="flex min-h-full flex-1 flex-col md:pl-64">
+        {/* Celular: só a logo, a conta e o sair; quem navega é a barra de baixo. */}
+        <header className="border-b border-borda bg-cartao pt-[env(safe-area-inset-top)] md:hidden">
+          <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <Link href="/" className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo-power.png" alt="Power" className="h-6 w-auto" />
+            </Link>
+            <div className="flex min-w-0 items-center gap-3">
+              {conta}
+              {botaoSair}
+            </div>
           </div>
-        )}
-      </main>
+        </header>
+        {/* No celular o fim da página sobra acima da barra de baixo. */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-28 pt-6 sm:px-6 md:px-8 md:py-8">
+          {perfil ? (
+            <>
+              <ConviteInstalar />
+              {children}
+            </>
+          ) : (
+            <div className="rounded-xl border border-borda bg-cartao p-8">
+              <h1 className="text-xl font-semibold">Acesso ainda não liberado</h1>
+              <p className="mt-2 text-sm text-apagado">
+                Seu login funciona, mas seu usuário ainda não foi liberado no
+                sistema. Fale com o Ricardo.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
       {perfil && menu.length > 1 ? <MenuInferior itens={menu} /> : null}
     </>
   );
