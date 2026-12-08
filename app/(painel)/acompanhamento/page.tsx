@@ -14,13 +14,18 @@ import {
   turmaDoMes,
   type ClienteDaTurma,
 } from "@/lib/acompanhamento";
-import { diaDe, formatarData, hoje as hojeSP } from "@/lib/datas";
+import { diaDe, formatarData, hoje as hojeSP, somarDias } from "@/lib/datas";
+import { DIAS_VENCE_LOGO } from "@/lib/entregas";
+import { bolinha, carteiras, NOME_GRUPO, painelDaEntrega, textoDosDias, type Grupo, type LinhaDoPainel, type PassoAberto } from "@/lib/painel-entrega";
 import { obterSessao } from "@/lib/sessao";
 import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, nomeDoCliente, type ClienteLido, type IndicacaoLida } from "../clientes/dados";
 import { MarcarConcluida } from "../clientes/pecas";
 
-// Acompanhamento das metas da entrega (só admin). Só métricas, sem valores
-// de bônus. A turma do mês = clientes cujos 90 dias vencem no mês.
+// Acompanhamento da entrega (só admin). No topo, o dia a dia (pedido do
+// Ricardo, 08/12/2026): todos os clientes em andamento, do mais urgente para o
+// menos, e a carteira de cada estrategista; clicar num cliente abre a ficha num
+// pop-up. Embaixo, as metas do mês (só métricas, sem valores de bônus): a turma
+// do mês = clientes cujos 90 dias vencem no mês.
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const nomeDoMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 function andarMes(mes: string, n: number) {
@@ -37,14 +42,57 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
   const hoje = hojeSP();
   const params = await searchParams;
   const mes = typeof params.mes === "string" && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : hoje.slice(0, 7);
+  const filtro = typeof params.estrategista === "string" ? params.estrategista : null;
 
-  const [{ data: parcerias }, { data: indicacoesBrutas }, { data: pessoas }, { data: extrasBrutos }] = await Promise.all([
+  const [{ data: parcerias }, { data: indicacoesBrutas }, { data: pessoas }, { data: extrasBrutos }, { data: passosBrutos }] = await Promise.all([
     supabase.from("parcerias").select(CAMPOS_CLIENTE),
     supabase.from("leads").select(CAMPOS_INDICACAO).not("parceria_indicou_id", "is", null),
     supabase.from("perfis").select("id, nome, papel, ativo").in("papel", ["estrategista", "admin"]),
     supabase.from("parceria_extras").select("dia, feito_por, parceria_id"),
+    supabase
+      .from("parceria_passos")
+      .select("parceria_id, titulo, tipo, prazo")
+      .is("feito_em", null)
+      .in("tipo", ["call", "gate"])
+      .lte("prazo", somarDias(hoje, DIAS_VENCE_LOGO)),
   ]);
   const nomes: Record<string, string> = Object.fromEntries((pessoas ?? []).map((p) => [p.id, p.nome]));
+
+  // Dia a dia: clientes em andamento e ainda não concluídos. Calls e
+  // conferências de cliente antigo ficam de fora (a linha do tempo dele começou
+  // antes da Central), como nos avisos da manhã.
+  const passosPorCliente = new Map<string, PassoAberto[]>();
+  for (const p of (passosBrutos ?? []) as (PassoAberto & { parceria_id: string })[]) {
+    passosPorCliente.set(p.parceria_id, [...(passosPorCliente.get(p.parceria_id) ?? []), p]);
+  }
+  const emAndamento = ((parcerias ?? []) as unknown as ClienteLido[]).filter((c) => c.status === "ativa" && !c.concluida_em);
+  const painel = painelDaEntrega(
+    emAndamento.map((c) => ({
+      id: c.id,
+      nome: nomeDoCliente(c),
+      estrategista_id: c.estrategista_id,
+      inicio: c.inicio,
+      entregas: c.parceria_entregas ?? [],
+      passos: c.antigo ? [] : (passosPorCliente.get(c.id) ?? []),
+    })),
+    hoje,
+  );
+  const mesAtual = hoje.slice(0, 7);
+  const ativosIds = (pessoas ?? []).filter((p) => p.papel === "estrategista" && p.ativo).map((p) => p.id);
+  const carteira = carteiras(painel, ativosIds, mesAtual)
+    .map((c) => ({ ...c, nome: c.id ? (nomes[c.id] ?? "Estrategista inativo") : "Sem estrategista" }))
+    .sort((a, b) => Number(!a.id) - Number(!b.id) || b.atrasados - a.atrasados || b.clientes - a.clientes || a.nome.localeCompare(b.nome));
+  const visiveis = filtro == null ? painel : painel.filter((l) => (l.estrategista_id ?? "") === filtro);
+  const grupos = (["atrasado", "perto", "em_dia"] as Grupo[]).map((g) => ({ g, linhas: visiveis.filter((l) => l.grupo === g) }));
+  const entraram = visiveis.filter((l) => l.inicio.slice(0, 7) === mesAtual).sort((a, b) => b.inicio.localeCompare(a.inicio));
+  const linkFiltro = (id: string | null) => {
+    const q = new URLSearchParams();
+    if (id != null) q.set("estrategista", id);
+    if (params.mes === mes && typeof params.mes === "string") q.set("mes", mes);
+    const t = q.toString();
+    return t ? `/acompanhamento?${t}` : "/acompanhamento";
+  };
+  const linkMes = (m: string) => `/acompanhamento?mes=${m}${filtro != null ? `&estrategista=${filtro}` : ""}#metas`;
 
   // Tarefas extras (overdelivery) por quem fez: no mês escolhido e desde o início.
   // Entram todos os estrategistas ativos, mesmo com zero.
@@ -102,21 +150,118 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Acompanhamento da entrega</h1>
-        <nav className="flex items-center gap-3 text-sm">
-          <Link href={`/acompanhamento?mes=${andarMes(mes, -1)}`} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
-            ← {nomeDoMes(andarMes(mes, -1))}
-          </Link>
-          <Link href={`/acompanhamento?mes=${andarMes(mes, 1)}`} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
-            {nomeDoMes(andarMes(mes, 1))} →
-          </Link>
-        </nav>
-      </div>
+      <h1 className="text-2xl font-semibold">Acompanhamento da entrega</h1>
       <p className="mt-1 text-sm text-apagado">
-        <span className="inline-block font-semibold text-texto first-letter:uppercase">{nomeDoMes(mes)}</span>: clientes cujos{" "}
-        {PRAZO_DIAS} dias (contados da compra) vencem neste mês. Os números fecham no último dia do mês.
+        Todos os clientes em andamento, do mais urgente para o menos. Clique num cliente para abrir a ficha.
       </p>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Numero titulo="Clientes em andamento" valor={painel.length} />
+        <Numero titulo={`Entraram em ${MESES[Number(mesAtual.slice(5, 7)) - 1]}`} valor={painel.filter((l) => l.inicio.slice(0, 7) === mesAtual).length} />
+        <Numero titulo="Com algo atrasado" valor={painel.filter((l) => l.grupo === "atrasado").length} tom="ruim" />
+        <Numero titulo={`Prazo nos próximos ${DIAS_VENCE_LOGO} dias`} valor={painel.filter((l) => l.grupo === "perto").length} tom="atencao" />
+      </div>
+
+      <h2 className="mt-8 text-lg font-semibold">Carteira por estrategista</h2>
+      <p className="mt-1 text-sm text-apagado">Clientes em andamento de cada titular. Clique numa linha para ver só os clientes dele.</p>
+      <div className="mt-2 overflow-x-auto rounded-xl border border-borda bg-cartao">
+        <table className="w-full min-w-[520px] text-sm">
+          <thead>
+            <tr className="border-b border-borda text-left text-xs text-apagado">
+              <th className="px-3 py-2 font-normal">Estrategista</th>
+              <th className="px-3 py-2 text-right font-normal">Clientes</th>
+              <th className="px-3 py-2 text-right font-normal">Entraram no mês</th>
+              <th className="px-3 py-2 text-right font-normal">Atrasados</th>
+              <th className="px-3 py-2 text-right font-normal">Prazo perto</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-borda">
+            {carteira.map((c) => {
+              const ativo = filtro === c.id;
+              return (
+                <tr key={c.id || "sem"} className={ativo ? "bg-cartao-2" : ""}>
+                  <td className="p-0">
+                    <Link href={linkFiltro(ativo ? null : c.id)} className={`block px-3 py-2 hover:text-power-claro ${ativo ? "font-semibold" : ""}`}>
+                      {c.nome}
+                      {ativo ? <span className="ml-2 text-xs font-normal text-apagado">(filtrando · clique para tirar)</span> : null}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums">{c.clientes}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-apagado">{c.entraram}</td>
+                  <td className={`px-3 py-2 text-right tabular-nums ${c.atrasados ? "font-semibold text-power-claro" : "text-apagado"}`}>{c.atrasados}</td>
+                  <td className={`px-3 py-2 text-right tabular-nums ${c.perto ? "text-atencao" : "text-apagado"}`}>{c.perto}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {filtro != null ? (
+        <p className="mt-6 text-sm">
+          Mostrando só os clientes de <span className="font-semibold">{filtro ? (nomes[filtro] ?? "—") : "quem está sem estrategista"}</span>.{" "}
+          <Link href={linkFiltro(null)} className="text-apagado underline decoration-power underline-offset-4 hover:text-texto">
+            Ver todos
+          </Link>
+        </p>
+      ) : null}
+
+      {grupos.map(({ g, linhas }) => (
+        <section key={g} className="mt-8">
+          <h2 className={`text-lg font-semibold ${g === "atrasado" && linhas.length ? "text-power-claro" : g === "perto" && linhas.length ? "text-atencao" : ""}`}>
+            {NOME_GRUPO[g]} <span className="text-sm font-normal text-apagado">· {linhas.length}</span>
+          </h2>
+          {linhas.length ? (
+            <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao">
+              {linhas.map((l) => (
+                <LinhaCliente key={l.id} l={l} hoje={hoje} estrategista={l.estrategista_id ? (nomes[l.estrategista_id] ?? "—") : "Sem estrategista"} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 rounded-xl border border-borda bg-cartao px-4 py-3 text-sm text-apagado">
+              {g === "atrasado" ? "Nada atrasado." : g === "perto" ? "Nada vencendo nos próximos dias." : "Nenhum cliente aqui."}
+            </p>
+          )}
+        </section>
+      ))}
+
+      <h2 className="mt-8 text-lg font-semibold">
+        Entraram em {nomeDoMes(mesAtual)} <span className="text-sm font-normal text-apagado">· {entraram.length}</span>
+      </h2>
+      {entraram.length ? (
+        <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao">
+          {entraram.map((l) => (
+            <li key={l.id}>
+              <Link href={`/clientes/${l.id}`} scroll={false} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5 hover:bg-cartao-2">
+                <span className="font-medium">{l.nome}</span>
+                <span className="text-xs text-apagado">
+                  {l.estrategista_id ? (nomes[l.estrategista_id] ?? "—") : "Sem estrategista"} · compra em {formatarData(l.inicio)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 rounded-xl border border-borda bg-cartao px-4 py-3 text-sm text-apagado">Nenhum cliente novo neste mês ainda.</p>
+      )}
+
+      <div id="metas" className="mt-14 scroll-mt-4 border-t border-borda pt-8">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-xl font-semibold">Metas do mês</h2>
+          <nav className="flex items-center gap-3 text-sm">
+            <Link href={linkMes(andarMes(mes, -1))} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+              ← {nomeDoMes(andarMes(mes, -1))}
+            </Link>
+            <Link href={linkMes(andarMes(mes, 1))} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+              {nomeDoMes(andarMes(mes, 1))} →
+            </Link>
+          </nav>
+        </div>
+        <p className="mt-1 text-sm text-apagado">
+          <span className="inline-block font-semibold text-texto first-letter:uppercase">{nomeDoMes(mes)}</span>: clientes cujos{" "}
+          {PRAZO_DIAS} dias (contados da compra) vencem neste mês. Os números fecham no último dia do mês.
+        </p>
+      </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <Cartao
@@ -216,7 +361,7 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
               <li key={c.id} className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <Link href={`/clientes/${c.id}`} className="font-medium hover:text-power-claro">
+                    <Link href={`/clientes/${c.id}`} scroll={false} className="font-medium hover:text-power-claro">
                       {c.nome}
                     </Link>
                     <span className="text-xs text-apagado">
@@ -295,5 +440,83 @@ function Prazo({ l }: { l: ReturnType<typeof linhaDoCliente> }) {
     <span className={l.diasParaMeta < 0 ? "text-power-claro" : l.diasFaltando <= DIAS_ALERTA ? "text-atencao" : "text-apagado"}>
       {l.diasFaltando === 0 ? "Contrato vence hoje" : `Faltam ${l.diasFaltando} dias`} ({meta})
     </span>
+  );
+}
+
+function Numero({ titulo, valor, tom }: { titulo: string; valor: number; tom?: "ruim" | "atencao" }) {
+  const cor = valor && tom === "ruim" ? "border-power" : valor && tom === "atencao" ? "border-atencao/60" : "border-borda";
+  const texto = valor && tom === "ruim" ? "text-power-claro" : valor && tom === "atencao" ? "text-atencao" : "";
+  return (
+    <div className={`rounded-xl border bg-cartao p-4 ${cor}`}>
+      <p className="text-xs text-apagado">{titulo}</p>
+      <p className={`mt-1 text-3xl font-semibold tabular-nums ${texto}`}>{valor}</p>
+    </div>
+  );
+}
+
+const COR_BOLINHA: Record<ReturnType<typeof bolinha>, string> = {
+  feita: "bg-ok",
+  atrasada: "bg-power",
+  perto: "bg-atencao",
+  fazendo: "bg-texto/60",
+  a_fazer: "bg-borda",
+};
+const NOME_BOLINHA: Record<ReturnType<typeof bolinha>, string> = {
+  feita: "feita",
+  atrasada: "atrasada",
+  perto: "prazo perto",
+  fazendo: "em andamento",
+  a_fazer: "a fazer",
+};
+
+// Um cliente por linha, todas iguais: nome, titular e dia do contrato; a
+// fileira de entregas (uma bolinha por entrega); a entrega em que está; e o
+// que está atrasado ou vencendo.
+function LinhaCliente({ l, hoje, estrategista }: { l: LinhaDoPainel; hoje: string; estrategista: string }) {
+  const destaque = l.grupo === "atrasado" ? l.atrasados : l.perto;
+  return (
+    <li>
+      <Link href={`/clientes/${l.id}`} scroll={false} className="block px-4 py-3 hover:bg-cartao-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <span className="font-medium">{l.nome}</span>
+          <span className="text-xs text-apagado">
+            {estrategista} · D{l.diaDoContrato} · compra em {formatarData(l.inicio)}
+          </span>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+          <span className="flex items-center gap-1" aria-label={`${l.feitas} de ${l.total} entregas feitas`}>
+            {l.entregas.map((e) => {
+              const b = bolinha(e, hoje);
+              return <span key={e.id} title={`${e.titulo}: ${NOME_BOLINHA[b]}`} className={`h-2.5 w-2.5 rounded-full ${COR_BOLINHA[b]}`} />;
+            })}
+            <span className="ml-1.5 text-xs tabular-nums text-apagado">
+              {l.feitas}/{l.total}
+            </span>
+          </span>
+          <span className="min-w-0 text-apagado">
+            {l.atual ? (
+              <>
+                Agora: <span className="text-texto">{l.atual.titulo}</span> (entrega {l.atual.posicao})
+              </>
+            ) : l.total ? (
+              <span className="text-ok">Todas as entregas feitas</span>
+            ) : (
+              "Sem entregas"
+            )}
+          </span>
+        </div>
+        {destaque.length ? (
+          <p className={`mt-1.5 text-sm ${l.grupo === "atrasado" ? "text-power-claro" : "text-atencao"}`}>
+            {destaque
+              .slice(0, 3)
+              .map((i) => `${i.titulo} (${textoDosDias(i.dias)})`)
+              .join(" · ")}
+            {destaque.length > 3 ? ` · e mais ${destaque.length - 3}` : ""}
+          </p>
+        ) : l.atual?.prazo ? (
+          <p className="mt-1.5 text-sm text-apagado">Próximo prazo: {formatarData(l.atual.prazo)}</p>
+        ) : null}
+      </Link>
+    </li>
   );
 }
