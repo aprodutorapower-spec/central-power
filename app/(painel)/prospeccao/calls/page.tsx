@@ -6,9 +6,12 @@ import {
   formatarQuando,
   linkDoWhatsapp,
   NOME_STATUS,
+  perdidoPorFalta,
   statusEfetivo,
+  textoNovaCall,
   voltouParaMarcar,
 } from "@/lib/vendas";
+import { BotaoCopiar } from "../../interacoes";
 import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../../dados-vendas";
 import { tempoRestante } from "@/lib/agenda-closers";
 import { AcoesDoAceite, Preparo, SoltarReserva, Transferir } from "./acoes";
@@ -27,7 +30,7 @@ const DIAS_ACOMPANHAR = 30;
 export default async function MinhasCallsPage({ searchParams }: PageProps<"/prospeccao/calls">) {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "sdr") redirect("/");
-  const { ok } = await searchParams;
+  const { ok, nova } = await searchParams;
 
   const desde = diasAtras(DIAS_ACOMPANHAR);
   const [{ pessoas, nomes }, { data }, { data: motivos }, { data: reservas }] = await Promise.all([
@@ -38,7 +41,7 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
       .eq("sdr_id", perfil.id)
       .or(`status.in.(aceitou,agendado,noshow,remarcar,perdido),atualizado_em.gte."${desde}"`)
       .order("inicio", { ascending: true, nullsFirst: false }),
-    supabase.from("motivos_perda").select("id, texto").eq("ativo", true).order("ordem"),
+    supabase.from("motivos_perda").select("id, texto, ativo, nao_compareceu").order("ordem"),
     supabase
       .from("reservas")
       .select("id, closer_id, inicio, expira_em, nome, whatsapp")
@@ -52,7 +55,9 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
   const agora = new Date();
   const outrasSdrs = pessoas.filter((p) => p.papel === "sdr" && p.id !== perfil.id);
 
-  const paraMarcar = leads.filter((l) => l.status !== "aceitou" && voltouParaMarcar(l, dia));
+  const motivosDeFalta = new Set((motivos ?? []).filter((m) => m.nao_compareceu).map((m) => m.id));
+  const motivosAtivos = (motivos ?? []).filter((m) => m.ativo);
+  const paraMarcar = leads.filter((l) => l.status !== "aceitou" && voltouParaMarcar(l, dia, motivosDeFalta));
   const aceitaram = leads
     .filter((l) => l.status === "aceitou")
     .sort((a, b) => (a.retomar_em ?? "").localeCompare(b.retomar_em ?? ""));
@@ -61,6 +66,11 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
   const acompanhar = leads
     .filter((l) => !usados.has(l.id) && (l.status !== "perdido" || l.atualizado_em >= desde))
     .sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+
+  const callNova = typeof nova === "string" ? leads.find((l) => l.id === nova && l.status === "agendado") : undefined;
+  const quadro = callNova
+    ? textoNovaCall({ ...callNova, seller: perfil.nome, inicio: callNova.inicio })
+    : null;
 
   const closer = (l: LeadLido) => (l.closer_id ? (nomes[l.closer_id] ?? "closer") : "");
 
@@ -76,6 +86,18 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
         <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
           {AVISOS[ok]}
         </p>
+      ) : null}
+
+      {quadro ? (
+        <section className="mt-4 rounded-xl border border-borda bg-cartao p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold">Copie e mande no grupo</h2>
+            <BotaoCopiar texto={quadro} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+              Copiar
+            </BotaoCopiar>
+          </div>
+          <pre className="mt-3 whitespace-pre-wrap rounded-lg border border-borda bg-fundo p-3 font-sans text-sm">{quadro}</pre>
+        </section>
       ) : null}
 
       {reservas?.length ? (
@@ -104,7 +126,7 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
 
       <Secao titulo="Calls para marcar" vazio="Nada voltou para você marcar.">
         {paraMarcar.map((l) => (
-          <Linha key={l.id} lead={l} detalhe={`${NOME_STATUS[l.status as "noshow"]}${closer(l) ? ` com ${closer(l)}` : ""}`}>
+          <Linha key={l.id} lead={l} detalhe={`${perdidoPorFalta(l, motivosDeFalta) ? NOME_STATUS.noshow : NOME_STATUS[l.status as "noshow"]}${closer(l) ? ` com ${closer(l)}` : ""}`}>
             <Link href={`/prospeccao/agendar?lead=${l.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
               Marcar de novo
             </Link>
@@ -126,7 +148,7 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
               <Link href={`/prospeccao/agendar?lead=${l.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
                 Agendar
               </Link>
-              <AcoesDoAceite lead={l.id} motivos={motivos ?? []} hoje={dia} />
+              <AcoesDoAceite lead={l.id} motivos={motivosAtivos} hoje={dia} />
               <Transferir lead={l.id} sdrs={outrasSdrs} />
             </Linha>
           );

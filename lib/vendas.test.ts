@@ -13,6 +13,7 @@ import {
   statusEfetivo,
   textoDaCondicao,
   totalDaCondicao,
+  textoNovaCall,
   voltouParaMarcar,
 } from "./vendas.ts";
 
@@ -62,6 +63,9 @@ test("o que volta para a SDR marcar", () => {
   assert.equal(voltouParaMarcar({ ...base, status: "perdido", perda_retomar_em: "2026-12-07" }, hoje), true);
   assert.equal(voltouParaMarcar({ ...base, status: "perdido", perda_retomar_em: "2026-12-14" }, hoje), false);
   assert.equal(voltouParaMarcar({ ...base, status: "perdido" }, hoje), false);
+  const faltas = new Set(["m-falta"]);
+  assert.equal(voltouParaMarcar({ ...base, status: "perdido", perda_motivo_id: "m-falta" }, hoje, faltas), true);
+  assert.equal(voltouParaMarcar({ ...base, status: "perdido", perda_motivo_id: "m-caro" }, hoje, faltas), false);
 });
 
 test("erro do banco vira mensagem em português", () => {
@@ -92,4 +96,20 @@ test("valor digitado no jeito brasileiro", () => {
   assert.equal(numeroBR("R$ 8.000"), 8000);
   assert.equal(numeroBR("1250,50"), 1250.5);
   assert.equal(numeroBR(""), null);
+});
+
+test("quadro de nova call agendada", () => {
+  const texto = textoNovaCall({
+    nome: "Ana Teste",
+    instagram: "@anateste",
+    email: "",
+    whatsapp: "11999990000",
+    seller: "Bia",
+    perfil: "eusouomac",
+    inicio: "2026-12-10T17:00:00Z",
+  });
+  assert.equal(
+    texto,
+    "NOVA CALL AGENDADA\n\nNome: Ana Teste\nInstagram: @anateste\nEmail:\nNúmero: 11999990000\n\nSeller: Bia\nPerfil: Eusouomac\n\nData e horário: Qui 10/12, 14:00",
+  );
 });

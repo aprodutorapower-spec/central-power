@@ -37,28 +37,30 @@ export default async function HorariosLivresPage({
   const closer = typeof params.closer === "string" && closers.some((c) => c.id === params.closer) ? params.closer : "";
   const livres = ((data ?? []) as Horario[]).filter((h) => h.situacao === "livre" && (!closer || h.closer_id === closer));
 
+  // Visual da página de agendamento do Google (pedido do Ricardo, 08/12/2026):
+  // uma coluna por dia, sete dias por vez, horários em botões redondos.
   const dias = Array.from({ length: DIAS_DA_AGENDA }, (_, i) => somarDias(dia, i));
-  const contagem = new Map<string, number>();
-  for (const h of livres) contagem.set(diaDe(h.inicio), (contagem.get(diaDe(h.inicio)) ?? 0) + 1);
-  const pedido = typeof params.dia === "string" && dias.includes(params.dia) ? params.dia : null;
-  const escolhido = pedido ?? dias.find((d) => contagem.get(d)) ?? dia;
-  const doDia = livres.filter((h) => diaDe(h.inicio) === escolhido);
+  const semanas = [dias.slice(0, 7), dias.slice(7, 14)];
+  const semana = params.semana === "2" ? 1 : 0;
   const mostrados = closer ? closers.filter((c) => c.id === closer) : closers;
 
-  const link = (mudar: { closer?: string; dia?: string }) => {
+  const link = (mudar: { closer?: string; semana?: number }) => {
     const q = new URLSearchParams();
     const c = mudar.closer ?? closer;
     if (c) q.set("closer", c);
-    q.set("dia", mudar.dia ?? escolhido);
-    return `/horarios-livres?${q}`;
+    if ((mudar.semana ?? semana) === 1) q.set("semana", "2");
+    const texto = q.toString();
+    return texto ? `/horarios-livres?${texto}` : "/horarios-livres";
   };
-  const rotuloDia = (d: string) => {
-    const [, m, dd] = d.split("-");
-    return { semana: d === dia ? "Hoje" : DIA_SEMANA[new Date(`${d}T12:00:00-03:00`).getDay()], data: `${dd}/${m}` };
-  };
+  const rotuloDia = (d: string) => ({
+    semana: d === dia ? "HOJE" : `${DIA_SEMANA[new Date(`${d}T12:00:00-03:00`).getDay()].toUpperCase()}.`,
+    numero: d.slice(8, 10),
+  });
+  const [primeiro, ultimo] = [semanas[semana][0], semanas[semana][6]];
+  const periodo = `${primeiro.slice(8, 10)}/${primeiro.slice(5, 7)} a ${ultimo.slice(8, 10)}/${ultimo.slice(5, 7)}`;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Horários livres</h1>
         {perfil.papel === "sdr" ? (
@@ -68,8 +70,8 @@ export default async function HorariosLivresPage({
         ) : null}
       </div>
       <p className="mt-1 text-sm text-apagado">
-        Horários em que dá para marcar call nas próximas duas semanas (pelo menos 2 horas de antecedência). Já descontam
-        calls marcadas, bloqueios, ausências, compromissos da Google Agenda e horários segurados por outra SDR.
+        Horários em que dá para marcar call (pelo menos 2 horas de antecedência). Já descontam calls marcadas, bloqueios,
+        ausências, compromissos da Google Agenda e horários segurados por outra SDR.
       </p>
 
       <nav className="mt-5 flex flex-wrap gap-2" aria-label="Closer">
@@ -87,54 +89,79 @@ export default async function HorariosLivresPage({
         ))}
       </nav>
 
-      <nav className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Dia">
-        {dias.map((d) => {
-          const r = rotuloDia(d);
-          const n = contagem.get(d) ?? 0;
-          return (
-            <Link
-              key={d}
-              href={link({ dia: d })}
-              aria-current={d === escolhido ? "page" : undefined}
-              className={`toque-livre flex min-h-16 min-w-14 shrink-0 flex-col items-center justify-center rounded-lg border text-sm ${
-                d === escolhido ? "border-power bg-cartao-2" : "border-borda hover:border-power"
-              } ${n ? "" : "opacity-50"}`}
-            >
-              <span>{r.semana}</span>
-              <span className="font-semibold tabular-nums">{r.data}</span>
-              <span className="text-[10px] text-apagado">{n} {n === 1 ? "livre" : "livres"}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      <div className="mt-5 flex items-center gap-2">
+        <Link
+          href={link({ semana: 0 })}
+          aria-label="Semana anterior"
+          aria-disabled={semana === 0}
+          className={`flex size-9 items-center justify-center rounded-full border border-borda text-lg ${
+            semana === 0 ? "pointer-events-none opacity-30" : "hover:border-power"
+          }`}
+        >
+          ‹
+        </Link>
+        <Link
+          href={link({ semana: 1 })}
+          aria-label="Próxima semana"
+          aria-disabled={semana === 1}
+          className={`flex size-9 items-center justify-center rounded-full border border-borda text-lg ${
+            semana === 1 ? "pointer-events-none opacity-30" : "hover:border-power"
+          }`}
+        >
+          ›
+        </Link>
+        <p className="ml-1 font-semibold tabular-nums">{periodo}</p>
+        <p className="ml-auto text-xs text-apagado">Horário de Brasília</p>
+      </div>
 
-      <ul className="mt-4 divide-y divide-borda rounded-xl border border-borda bg-cartao">
-        {mostrados.map((c) => {
-          const deste = doDia.filter((h) => h.closer_id === c.id);
-          return (
-            <li key={c.id} className="p-4">
-              <p className="font-semibold">
-                {c.nome}{" "}
-                <span className="text-sm font-normal text-apagado">
-                  · {deste.length} {deste.length === 1 ? "horário livre" : "horários livres"}
-                </span>
-              </p>
-              {deste.length ? (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {deste.map((h) => (
-                    <span key={h.inicio} className="rounded-lg border border-ok/40 px-2.5 py-1 text-sm tabular-nums text-ok">
-                      {hora(h.inicio)}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-1 text-sm text-apagado">Sem horário livre neste dia.</p>
-              )}
-            </li>
-          );
-        })}
-        {mostrados.length === 0 ? <li className="p-4 text-sm text-apagado">Nenhum closer ativo.</li> : null}
-      </ul>
+      {mostrados.map((c) => {
+        const deste = livres.filter((h) => h.closer_id === c.id);
+        const naSemana = deste.filter((h) => semanas[semana].includes(diaDe(h.inicio))).length;
+        return (
+          <section key={c.id} className="mt-4 rounded-xl border border-borda bg-cartao p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-full bg-power font-semibold">
+                {c.nome.slice(0, 1).toUpperCase()}
+              </span>
+              <h2 className="text-lg font-semibold">{c.nome}</h2>
+              <span className="text-sm text-apagado">
+                · {naSemana} {naSemana === 1 ? "horário livre" : "horários livres"} na semana
+              </span>
+            </div>
+            <div className="-mx-1 mt-4 overflow-x-auto px-1 pb-1">
+              <div className="grid min-w-[42rem] grid-cols-7 gap-2">
+                {semanas[semana].map((d) => {
+                  const r = rotuloDia(d);
+                  const doDia = deste.filter((h) => diaDe(h.inicio) === d);
+                  return (
+                    <div key={d} className="flex flex-col items-stretch gap-2">
+                      <div className="pb-1 text-center">
+                        <p className="text-[11px] text-apagado">{r.semana}</p>
+                        <p className="text-xl tabular-nums">{r.numero}</p>
+                      </div>
+                      {doDia.length ? (
+                        doDia.map((h) => (
+                          <span
+                            key={h.inicio}
+                            className="rounded-full border border-borda bg-cartao-2/40 py-2 text-center text-sm tabular-nums text-texto"
+                          >
+                            {hora(h.inicio)}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="py-2 text-center text-apagado" aria-label="Sem horário livre">
+                          —
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        );
+      })}
+      {mostrados.length === 0 ? <p className="mt-4 text-sm text-apagado">Nenhum closer ativo.</p> : null}
     </div>
   );
 }

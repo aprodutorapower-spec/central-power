@@ -179,12 +179,24 @@ export function retomarPadrao(hoje: string) {
   return { data: somarDias(hoje, 1), hora: "10:00" };
 }
 
-type LeadDaSdr = { status: string; perda_retomar_em: string | null; retomar_em: string | null };
+type LeadDaSdr = {
+  status: string;
+  perda_retomar_em: string | null;
+  retomar_em: string | null;
+  perda_motivo_id?: string | null;
+};
 
-// O que voltou para a SDR marcar de novo: não compareceu, remarcar, aceitou
-// sem agenda e perdido cujo follow-up chegou.
-export function voltouParaMarcar(lead: LeadDaSdr, hoje: string) {
+// Perdido com motivo de "não compareceu" é no-show: volta para a SDR na hora,
+// como o status Não compareceu (Ricardo, 08/12/2026).
+export function perdidoPorFalta(lead: LeadDaSdr, motivosDeFalta: ReadonlySet<string>) {
+  return lead.status === "perdido" && lead.perda_motivo_id != null && motivosDeFalta.has(lead.perda_motivo_id);
+}
+
+// O que voltou para a SDR marcar de novo: não compareceu (pelo status ou pelo
+// motivo do perdido), remarcar, aceitou sem agenda e perdido cujo follow-up chegou.
+export function voltouParaMarcar(lead: LeadDaSdr, hoje: string, motivosDeFalta: ReadonlySet<string> = new Set()) {
   if (lead.status === "noshow" || lead.status === "remarcar" || lead.status === "aceitou") return true;
+  if (perdidoPorFalta(lead, motivosDeFalta)) return true;
   return lead.status === "perdido" && lead.perda_retomar_em != null && lead.perda_retomar_em <= hoje;
 }
 
@@ -287,4 +299,33 @@ const ERROS: Record<string, string> = {
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {
   const codigo = Object.keys(ERROS).find((c) => erro?.message?.includes(c));
   return codigo ? ERROS[codigo] : "Não foi possível salvar. Tente de novo.";
+}
+
+// Quadro para colar no grupo depois de agendar (Ricardo, 08/12/2026, no molde
+// do formulário de reembolso da PMM). Campo vazio fica em branco.
+export function textoNovaCall(c: {
+  nome: string;
+  instagram: string | null;
+  email: string | null;
+  whatsapp: string;
+  seller: string;
+  perfil: string | null;
+  inicio: string | null;
+}) {
+  const perfil = PERFIS_ORIGEM.find(([chave]) => chave === c.perfil)?.[1] ?? c.perfil ?? "";
+  return [
+    "NOVA CALL AGENDADA",
+    "",
+    `Nome: ${c.nome}`,
+    `Instagram: ${c.instagram ?? ""}`,
+    `Email: ${c.email ?? ""}`,
+    `Número: ${c.whatsapp}`,
+    "",
+    `Seller: ${c.seller}`,
+    `Perfil: ${perfil}`,
+    "",
+    `Data e horário: ${formatarQuando(c.inicio)}`,
+  ]
+    .map((l) => l.trimEnd())
+    .join("\n");
 }

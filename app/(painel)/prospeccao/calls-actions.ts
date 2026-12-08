@@ -77,7 +77,8 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
   if (marcada) await refletirCall(marcada);
 
   revalidatePath("/prospeccao", "layout");
-  redirect(`/prospeccao/calls?ok=${aviso}`);
+  // Depois de agendar, a tela mostra o quadro "NOVA CALL AGENDADA" para copiar.
+  redirect(`/prospeccao/calls?ok=${aviso}${aviso === "agendada" && marcada ? `&nova=${marcada}` : ""}`);
 }
 
 // Preparação da call (grupo criado, link enviado, confirmada). A tela já mudou
