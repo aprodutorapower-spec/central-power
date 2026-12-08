@@ -12,8 +12,12 @@ import {
   horaSP,
   META_ENVIOS_DIA,
   metaAte,
+  PERFIS_TOQUE,
+  ehPerfil,
+  porPerfil,
   proximoPrazo,
   relatorioDaSdr,
+  type PerfilToque,
   type TipoToque,
   type Transferencias,
 } from "@/lib/prospeccao";
@@ -51,6 +55,19 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
   const [toques, setToques] = useState<ToqueDoDia[]>(toquesIniciais);
   const [marcados, setMarcados] = useState(() => new Set(marcadosIniciais));
   const [erro, setErro] = useState("");
+  // Perfil do Instagram em uso: fica guardado no aparelho até a SDR trocar.
+  const [perfilAtual, setPerfilAtual] = useState<PerfilToque | null>(null);
+
+  useEffect(() => {
+    const guardado = localStorage.getItem(CHAVE_PERFIL);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lido do aparelho só depois de montar
+    if (ehPerfil(guardado)) setPerfilAtual(guardado);
+  }, []);
+
+  function escolherPerfil(p: PerfilToque) {
+    setPerfilAtual(p);
+    localStorage.setItem(CHAVE_PERFIL, p);
+  }
 
   useEffect(() => {
     const relogio = setInterval(() => setHora(horaSP(new Date()).hora), 60_000);
@@ -69,10 +86,16 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
     setToques(await toquesDeHoje());
   }
 
+  const perfis = porPerfil(toques);
+
   async function tocar(tipo: TipoToque) {
+    if (!perfilAtual) {
+      setErro("Escolha primeiro de qual perfil você está prospectando.");
+      return;
+    }
     setErro("");
-    setToques((t) => [...t, { tipo, criado_em: new Date().toISOString() }]);
-    const resposta = await registrarToque(tipo);
+    setToques((t) => [...t, { tipo, criado_em: new Date().toISOString(), perfil: perfilAtual }]);
+    const resposta = await registrarToque(tipo, perfilAtual);
     if (resposta.erro) await falhou(resposta.erro);
   }
 
@@ -151,7 +174,28 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
 
       {aba === "registrar" ? (
         <section className="mt-3">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-borda bg-cartao p-3">
+            <p className="text-sm text-apagado">Prospectando pelo perfil</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {PERFIS_TOQUE.map(([id, rotulo]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={perfilAtual === id}
+                  onClick={() => escolherPerfil(id)}
+                  className={`touch-manipulation select-none rounded-lg border py-2 text-sm ${
+                    perfilAtual === id ? "border-power bg-cartao-2 font-semibold" : "border-borda text-apagado"
+                  }`}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-apagado">
+              {perfis.map((p) => `${p.nome}: ${envios(p.c)} envios, ${p.c.conversao} conv.`).join(" · ")}
+            </p>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
             {TIPOS_TOQUE.map((tipo) => (
               <button
                 key={tipo}
@@ -198,10 +242,12 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
         />
       ) : null}
 
-      {aba === "relatorio" ? <Relatorio texto={relatorioDaSdr(nome, dia, c, transferencias)} /> : null}
+      {aba === "relatorio" ? <Relatorio texto={relatorioDaSdr(nome, dia, c, transferencias, perfis)} /> : null}
     </div>
   );
 }
+
+const CHAVE_PERFIL = "central-perfil-prospeccao";
 
 // Escala mínima das barras: com poucos envios, uma barra não enche sozinha.
 const ENVIOS_ESCALA = 20;

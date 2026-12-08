@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { somarDias } from "@/lib/datas";
-import { desistir, mudarRetomar, soltarReserva, transferir, type Resultado } from "../calls-actions";
+import { desistir, marcarPreparo, mudarRetomar, salvarGrupoLink, soltarReserva, transferir, type Resultado } from "../calls-actions";
 
 const VAZIO: Resultado = {};
 const CAMPO =
@@ -140,5 +140,85 @@ export function SoltarReserva({ id }: { id: string }) {
       </button>
       {r.erro ? <Retorno r={r} /> : null}
     </>
+  );
+}
+
+// Preparação da call: a SDR marca cada passo; o closer vê no CRM.
+const PASSOS_PREPARO = [
+  ["grupo", "Grupo criado"],
+  ["link", "Link da call enviado"],
+  ["confirmada", "Call confirmada"],
+] as const;
+type ItemPreparo = (typeof PASSOS_PREPARO)[number][0];
+
+export function Preparo({
+  lead,
+  inicial,
+  grupoLink,
+}: {
+  lead: string;
+  inicial: Record<ItemPreparo, boolean>;
+  grupoLink: string;
+}) {
+  const [feito, setFeito] = useState(inicial);
+  const [erro, setErro] = useState("");
+  const [, ir] = useTransition();
+  const [r, salvar] = useActionState(salvarGrupoLink, VAZIO);
+  const [link, setLink] = useState(grupoLink);
+
+  function trocar(item: ItemPreparo) {
+    const novo = !feito[item];
+    setFeito((f) => ({ ...f, [item]: novo }));
+    setErro("");
+    ir(async () => {
+      const res = await marcarPreparo(lead, item, novo);
+      if (res.erro) {
+        setFeito((f) => ({ ...f, [item]: !novo }));
+        setErro(res.erro);
+      }
+    });
+  }
+
+  return (
+    <div className="basis-full space-y-2 rounded-lg bg-cartao-2 p-3">
+      <p className="text-xs text-apagado">Preparação da call</p>
+      <div className="flex flex-wrap gap-2">
+        {PASSOS_PREPARO.map(([item, rotulo]) => (
+          <button
+            key={item}
+            type="button"
+            aria-pressed={feito[item]}
+            onClick={() => trocar(item)}
+            className={`touch-manipulation select-none rounded-lg border px-3 py-1.5 text-sm ${
+              feito[item] ? "border-ok/60 text-ok" : "border-borda text-apagado hover:border-power"
+            }`}
+          >
+            {feito[item] ? "✓ " : "○ "}
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const dados = new FormData(e.currentTarget);
+          ir(() => salvar(dados));
+        }}
+        className="flex flex-wrap items-center gap-2"
+      >
+        <input type="hidden" name="lead" value={lead} />
+        <input
+          name="link"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="Link do grupo de WhatsApp (opcional)"
+          className={`${CAMPO} min-w-0 flex-1`}
+        />
+        <button type="submit" className={BOTAO}>
+          Salvar link
+        </button>
+      </form>
+      {erro ? <p className="text-sm text-power-claro">{erro}</p> : <Retorno r={r} />}
+    </div>
   );
 }

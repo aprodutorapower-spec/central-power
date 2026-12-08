@@ -8,6 +8,7 @@ import {
   horaSP,
   META_ENVIOS_DIA,
   metaAte,
+  porPerfil,
 } from "@/lib/prospeccao";
 import { obterSessao } from "@/lib/sessao";
 
@@ -31,7 +32,7 @@ export default async function RotinaPage() {
   const desde = somarDias(dia, -(DIAS_DE_HISTORICO - 1));
   const [{ data: sdrs }, { data: toques }, { data: resumo }, { data: marcas }] = await Promise.all([
     supabase.from("perfis").select("id, nome").eq("papel", "sdr").eq("ativo", true).order("nome"),
-    supabase.from("toques").select("sdr_id, tipo, dia, criado_em").eq("dia", dia).order("criado_em"),
+    supabase.from("toques").select("sdr_id, tipo, dia, criado_em, perfil").eq("dia", dia).order("criado_em"),
     // Dias anteriores já chegam somados pelo banco.
     supabase.rpc("resumo_toques", { p_desde: desde }),
     supabase.from("checklist_marcas").select("sdr_id, dia, item").gte("dia", desde),
@@ -129,6 +130,11 @@ export default async function RotinaPage() {
                   </div>
                 ))}
               </dl>
+              <p className="mt-3 text-xs text-apagado">
+                {porPerfil(t)
+                  .map((p) => `${p.nome}: ${envios(p.c)} envios, ${p.c.conversao} conv.`)
+                  .join(" · ")}
+              </p>
               <div className="mt-4 flex flex-wrap gap-1.5">
                 {CHECKLIST.map((g) => {
                   const feito = grupoFeito(g, m);

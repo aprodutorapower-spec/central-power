@@ -55,6 +55,16 @@ type Pedido = {
 type Motivo = { id: string; texto: string; sem_call: boolean };
 type LeadDoQuadro = LeadLido & { efetivo: StatusLead; quando: string; sdr: string; closer: string };
 
+// O que a SDR já marcou na preparação da call.
+function resumoPreparo(l: LeadLido) {
+  const marca = (feito: string | null, rotulo: string) => `${feito ? "✓" : "○"} ${rotulo}`;
+  return [
+    marca(l.grupo_criado_em, "Grupo"),
+    marca(l.link_enviado_em, "Link"),
+    marca(l.confirmada_em, "Confirmada"),
+  ].join(" · ");
+}
+
 const VAZIO: Resultado = {};
 const CAMPO =
   "w-full rounded-lg border border-borda bg-cartao-2 px-3 py-2 text-sm outline-none focus:border-power";
@@ -148,6 +158,9 @@ export function Quadro({ leads, ofertas, pedidos, motivos, hoje, mostrarCloser }
                         SDR {l.sdr}
                         {mostrarCloser && l.closer ? ` · ${l.closer}` : ""}
                       </span>
+                      {l.efetivo === "agendado" || l.efetivo === "aguardando" ? (
+                        <span className="mt-1 block text-xs text-apagado">{resumoPreparo(l)}</span>
+                      ) : null}
                       {l.venda ? (
                         <span className="mt-1 block text-xs font-semibold">
                           {reais(Number(l.venda.total))}
@@ -270,6 +283,18 @@ function Ficha({
               <dd>
                 <a href={lead.meet_link} target="_blank" rel="noreferrer" className="break-all underline">
                   {lead.meet_link.replace("https://", "")}
+                </a>
+              </dd>
+            </>
+          ) : null}
+          <dt className="text-apagado">Preparação</dt>
+          <dd>{resumoPreparo(lead)}</dd>
+          {lead.grupo_link ? (
+            <>
+              <dt className="text-apagado">Grupo</dt>
+              <dd>
+                <a href={lead.grupo_link} target="_blank" rel="noreferrer" className="break-all underline">
+                  Abrir o grupo de WhatsApp
                 </a>
               </dd>
             </>

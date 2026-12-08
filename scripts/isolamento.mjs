@@ -484,6 +484,11 @@ async function testarEquipeDeVendas() {
     .insert({ sdr_id: sdr1.perfilId, tipo: "follow", criado_em: "2026-01-01T12:00:00Z" });
   confere("SDR não registra toque com data passada", Boolean(retroativo));
 
+  const { error: perfilFalso } = await sdr1.cliente
+    .from("toques")
+    .insert({ sdr_id: sdr1.perfilId, tipo: "fria", perfil: "outro" });
+  confere("toque só aceita perfil conhecido", Boolean(perfilFalso));
+
   const { error: toqueDoEstrategista } = await estrategista.cliente
     .from("toques")
     .insert({ sdr_id: estrategista.perfilId, tipo: "fria" });
@@ -706,6 +711,14 @@ async function testarLeads() {
   confere("outra SDR não libera o horário do lead", codigo(liberouAlheio).includes("LEAD_INVALIDO"));
   const { error: closerLibera } = await closer1.cliente.rpc("pedir_remarcacao", { p_lead: l1, p_motivo: "" });
   confere("closer não usa a liberação da SDR", Boolean(closerLibera));
+  const { error: preparoAlheio } = await sdr2.cliente.rpc("marcar_preparo", { p_lead: l1, p_item: "grupo", p_feito: true });
+  confere("outra SDR não marca a preparação do lead", codigo(preparoAlheio).includes("LEAD_INVALIDO"));
+  const { error: preparoCloser } = await closer1.cliente.rpc("marcar_preparo", { p_lead: l1, p_item: "grupo", p_feito: true });
+  confere("closer não marca a preparação", Boolean(preparoCloser));
+  const { error: preparoDona } = await sdr1.cliente.rpc("marcar_preparo", { p_lead: l1, p_item: "grupo", p_feito: true });
+  confere("SDR dona marca a preparação", !preparoDona);
+  const { error: linkAlheio } = await sdr2.cliente.rpc("salvar_grupo_link", { p_lead: l1, p_link: "https://chat.whatsapp.com/x" });
+  confere("outra SDR não salva o link do grupo", codigo(linkAlheio).includes("LEAD_INVALIDO"));
 
   const { error: statusAlheio } = await closer2.cliente.rpc("mudar_status_lead", { p_lead: l1, p_status: "realizada" });
   confere("outra closer não move o lead", codigo(statusAlheio).includes("LEAD_INVALIDO"));

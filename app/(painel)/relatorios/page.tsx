@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hoje } from "@/lib/datas";
-import { aceites, numeros, periodoDe, porQuePerdemos, relatorioDoDia, remarcadas } from "@/lib/relatorios";
+import { aceites, numeros, PERFIS, periodoDe, porQuePerdemos, relatorioDoDia, remarcadas } from "@/lib/relatorios";
 import { obterSessao } from "@/lib/sessao";
 import { reais } from "@/lib/vendas";
 import { BotaoCopiar } from "../interacoes";
@@ -41,6 +41,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
       contratos: leads.filter((l) => l.closer_id === c.id && l.status === "contrato").length,
     }))
     .filter(({ c, n, contratos }) => c.ativo || n.calls || n.vendas || contratos);
+  const porPerfil = Object.entries(PERFIS).map(([id, nome]) => ({ nome, n: numeros(atual, leads, toques, motivos, { perfil: id }) }));
   const aceite = aceites(atual, eventos, leads);
   const perdas = porQuePerdemos(atual, leads, motivos);
   const doDia = relatorioDoDia(dia, leads, toques, motivos, pessoas.filter((p) => p.ativo));
@@ -97,6 +98,28 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
         ) : (
           <p className="mt-2 text-sm text-apagado">Nenhuma SDR com movimento.</p>
         )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="font-semibold">Por perfil do Instagram</h2>
+        <Tabela
+          cabecalho={["Perfil", "Envios", "Abordagens frias", "Abordagens quentes", "Follows", "Conversões", "Agendamentos", "Calls realizadas", "Vendas"]}
+          linhas={porPerfil.map(({ nome, n }) => [
+            nome,
+            n.envios,
+            n.frias,
+            n.quentes,
+            n.follows,
+            n.conversoes,
+            n.agendamentos,
+            n.realizadas,
+            n.vendas,
+          ])}
+        />
+        <p className="mt-2 text-xs text-apagado">
+          Envios e conversões pelo perfil que a SDR escolheu ao registrar o toque (os de antes de 07/12/2026 ficaram sem
+          perfil). Agendamentos, calls e vendas pelo perfil marcado no lead.
+        </p>
       </section>
 
       <section className="mt-10">

@@ -41,7 +41,7 @@ export type LeadDoRelatorio = {
 };
 
 export type Motivo = { id: string; texto: string; sem_call: boolean; nao_compareceu: boolean };
-export type Toque = { sdr_id: string; dia: string; tipo: string; total: number };
+export type Toque = { sdr_id: string; dia: string; tipo: string; total: number; perfil?: string | null };
 export type Pessoa = { id: string; nome: string; papel: string };
 export type Periodo = { de: string; ate: string };
 
@@ -157,11 +157,13 @@ export function numeros(
   leads: LeadDoRelatorio[],
   toques: Toque[],
   motivos: Map<string, Motivo>,
-  filtro: { sdr?: string; closer?: string } = {},
+  filtro: { sdr?: string; closer?: string; perfil?: string } = {},
 ): Numeros {
   const n = { ...VAZIO };
   for (const t of toques) {
     if (filtro.closer || (filtro.sdr && t.sdr_id !== filtro.sdr) || !dentro(t.dia, p)) continue;
+    // Por perfil: o toque de agendamento não tem perfil; quem conta é o lead (abaixo).
+    if (filtro.perfil && (t.perfil !== filtro.perfil || t.tipo === "agendamento")) continue;
     const total = Number(t.total);
     if (t.tipo === "fria") n.frias += total;
     else if (t.tipo === "quente") n.quentes += total;
@@ -173,6 +175,10 @@ export function numeros(
   for (const l of leads) {
     if (filtro.sdr && l.sdr_id !== filtro.sdr) continue;
     if (filtro.closer && l.closer_id !== filtro.closer) continue;
+    if (filtro.perfil) {
+      if (l.perfil !== filtro.perfil) continue;
+      if (l.status !== "aceitou" && dentro(l.agendado_em, p)) n.agendamentos += 1;
+    }
     if (l.closer_id && dentro(l.inicio, p) && !["aceitou", "desistiu"].includes(l.status)) {
       n.calls += 1;
       if (realizada(l, motivos)) n.realizadas += 1;
@@ -294,7 +300,7 @@ export function funil(
 
 // ---------- Relatório do dia para o grupo Funis ----------
 
-const PERFIS: Record<string, string> = { eusouomac: "Eusouomac", arthur: "Arthur" };
+export const PERFIS: Record<string, string> = { eusouomac: "Eusouomac", arthur: "Arthur" };
 
 // Ranking com empate na mesma posição: 1º, 1º, 3º.
 export function ranking<T>(itens: T[], valor: (t: T) => number) {
@@ -335,9 +341,14 @@ export function relatorioDoDia(
     `Follows: ${geral.follows}`,
     `Conversões: ${geral.conversoes}`,
   ];
-  if (perfis.size) {
-    linhas.push("", "Por perfil de origem");
-    for (const k of ["Eusouomac", "Arthur", "Sem perfil"]) if (perfis.get(k)) linhas.push(`${k}: ${perfis.get(k)}`);
+  const porPerfil = Object.entries(PERFIS).map(([id, nome]) => ({ nome, n: numeros(p, leads, toques, motivos, { perfil: id }) }));
+  if (perfis.size || porPerfil.some((x) => x.n.envios)) {
+    linhas.push("", "Por perfil");
+    for (const { nome, n } of porPerfil) {
+      if (!n.envios && !n.agendamentos && !n.conversoes) continue;
+      linhas.push(`${nome}: ${n.envios} envios, ${n.conversoes} ${n.conversoes === 1 ? "conversão" : "conversões"}, ${n.agendamentos} ${n.agendamentos === 1 ? "agendamento" : "agendamentos"}`);
+    }
+    if (perfis.get("Sem perfil")) linhas.push(`Agendamentos sem perfil: ${perfis.get("Sem perfil")}`);
   }
   if (closers.length) {
     linhas.push("", "Reuniões dos closers");

@@ -83,6 +83,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
+        { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const, grupo: VENDAS },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
         { href: "/links", rotulo: "Links de venda", curto: "Links", icone: "links" as const, grupo: VENDAS },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
@@ -102,6 +103,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/prospeccao", rotulo: "Minha prospecção", curto: "Prospecção", icone: "toques" as const },
         { href: "/prospeccao/agendar", rotulo: "Agendar call", curto: "Agendar", icone: "agendar" as const },
         { href: "/prospeccao/calls", rotulo: "Minhas calls", curto: "Calls", icone: "calls" as const },
+        { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const },
       ];
     case "closer":
       return [

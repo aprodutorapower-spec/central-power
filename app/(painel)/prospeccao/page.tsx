@@ -15,7 +15,7 @@ export default async function ProspeccaoPage() {
   const [{ data: toques }, { data: marcas }, { data: eventos }, { nomes }] = await Promise.all([
     supabase
       .from("toques")
-      .select("tipo, criado_em")
+      .select("tipo, criado_em, perfil")
       .eq("sdr_id", perfil.id)
       .eq("dia", dia)
       .order("criado_em"),

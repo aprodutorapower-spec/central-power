@@ -80,6 +80,24 @@ export async function agendar(_anterior: Resultado, f: FormData): Promise<Result
   redirect(`/prospeccao/calls?ok=${aviso}`);
 }
 
+// Preparação da call (grupo criado, link enviado, confirmada). A tela já mudou
+// na hora; a ação só grava e avisa se falhou.
+export async function marcarPreparo(lead: string, item: "grupo" | "link" | "confirmada", feito: boolean): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR marca a preparação." };
+  const { error } = await sessao.supabase.rpc("marcar_preparo", { p_lead: lead, p_item: item, p_feito: feito });
+  return error ? { erro: "Não gravou. Confira a internet e tente de novo." } : {};
+}
+
+export async function salvarGrupoLink(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daSdr();
+  if (!sessao) return { erro: "Só a SDR salva o link do grupo." };
+  const { error } = await sessao.supabase.rpc("salvar_grupo_link", { p_lead: texto(f, "lead"), p_link: texto(f, "link") });
+  if (error) return { erro: error.message.includes("LINK_INVALIDO") ? "Cole o link completo do grupo (começa com https://)." : mensagemDeErro(error) };
+  revalidatePath("/prospeccao/calls");
+  return { ok: "Link do grupo salvo." };
+}
+
 // O lead pediu para mudar, mas ainda não escolheu outro horário: a call sai da
 // agenda da closer (e do Google) e volta para "Calls para marcar".
 export async function liberarHorario(_anterior: Resultado, f: FormData): Promise<Resultado> {

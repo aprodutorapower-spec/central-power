@@ -8,6 +8,7 @@ import {
   horaSP,
   metaAte,
   noRitmo,
+  porPerfil,
   proximoPrazo,
   relatorioDaSdr,
 } from "./prospeccao.ts";
@@ -97,4 +98,20 @@ test("relatório mostra transferências só quando há", () => {
   });
   assert.match(texto, /Agendamentos: 1\nRecebidos por transferência: 1 \(Ana, de Bia\)\n\nSendo:/);
   assert.doesNotMatch(texto, /Transferidos/);
+});
+
+test("contagem por perfil e relatório da SDR com a quebra por perfil", () => {
+  const toques = [
+    { tipo: "fria", perfil: "eusouomac" },
+    { tipo: "fria", perfil: "eusouomac" },
+    { tipo: "conversao", perfil: "arthur" },
+    { tipo: "follow", perfil: null },
+  ];
+  const perfis = porPerfil(toques);
+  assert.equal(perfis.find((p) => p.id === "eusouomac")?.c.fria, 2);
+  assert.equal(perfis.find((p) => p.id === "arthur")?.c.conversao, 1);
+  const texto = relatorioDaSdr("Lais", "2026-12-07", contar(toques), undefined, perfis);
+  assert.ok(texto.includes("Por perfil"));
+  assert.ok(texto.includes("Eusouomac: 2 envios"));
+  assert.ok(texto.includes("Arthur: 0 envios"));
 });

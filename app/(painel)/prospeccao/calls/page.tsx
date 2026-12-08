@@ -11,7 +11,7 @@ import {
 } from "@/lib/vendas";
 import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../../dados-vendas";
 import { tempoRestante } from "@/lib/agenda-closers";
-import { AcoesDoAceite, SoltarReserva, Transferir } from "./acoes";
+import { AcoesDoAceite, Preparo, SoltarReserva, Transferir } from "./acoes";
 
 const AVISOS: Record<string, string> = {
   agendada: "Call agendada. Ela já aparece no CRM do closer.",
@@ -153,6 +153,11 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
               Remarcar
             </Link>
             <Transferir lead={l.id} sdrs={outrasSdrs} />
+            <Preparo
+              lead={l.id}
+              grupoLink={l.grupo_link}
+              inicial={{ grupo: Boolean(l.grupo_criado_em), link: Boolean(l.link_enviado_em), confirmada: Boolean(l.confirmada_em) }}
+            />
           </Linha>
         ))}
       </Secao>

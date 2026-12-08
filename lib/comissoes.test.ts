@@ -157,7 +157,7 @@ test("relatório do dia com ranking e empate", () => {
   assert.match(texto, /^RELATÓRIO DO DIA 10\/11\/2026/);
   assert.match(texto, /LAIS: 2\nMAVI: 2\nTotal: 4/);
   assert.match(texto, /Abordagens: 10 \(10 frias e 0 quentes\)/);
-  assert.match(texto, /Eusouomac: 1/);
+  assert.match(texto, /Eusouomac: 0 envios, 0 conversões, 1 agendamento/);
   assert.match(texto, /JP: 1 agendada, 1 realizada/);
   assert.match(texto, /1º LAIS \(2\)\n1º MAVI \(2\)/);
 });

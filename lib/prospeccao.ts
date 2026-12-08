@@ -3,6 +3,7 @@
 //
 // Imports com ".ts" porque os testes rodam no Node puro (npm test).
 import { formatarData } from "./datas.ts";
+import { PERFIS_ORIGEM } from "./vendas.ts";
 
 export const META_ENVIOS_DIA = 160;
 // Ritmo: 16 envios por hora a partir das 9h (às 9h espera 16, às 11h, 48).
@@ -25,6 +26,11 @@ export const ROTULO_TOQUE: Record<TipoToque, string> = {
 export function ehEnvio(tipo: string) {
   return tipo === "fria" || tipo === "quente" || tipo === "follow";
 }
+
+// Perfil do Instagram de onde a SDR está prospectando (o mesmo do lead).
+export type PerfilToque = (typeof PERFIS_ORIGEM)[number][0];
+export const PERFIS_TOQUE = PERFIS_ORIGEM;
+export const ehPerfil = (p: unknown): p is PerfilToque => PERFIS_ORIGEM.some(([id]) => id === p);
 
 export type Contagem = Record<TipoToque, number> & { agendamento: number };
 
@@ -135,12 +141,21 @@ export type Transferencias = {
   transferidos: { lead: string; outra: string }[];
 };
 
+// Contagem por perfil (toques sem perfil ficam de fora).
+export function porPerfil(toques: { tipo: string; perfil?: string | null }[]) {
+  return PERFIS_ORIGEM.map(([id, nome]) => ({ id, nome, c: contar(toques.filter((t) => t.perfil === id)) }));
+}
+
 export function relatorioDaSdr(
   nome: string,
   dia: string,
   c: Contagem,
   t: Transferencias = { recebidos: [], transferidos: [] },
+  perfis: { nome: string; c: Contagem }[] = [],
 ) {
+  const linhasPerfil = perfis
+    .filter((p) => envios(p.c) + p.c.conversao > 0)
+    .map((p) => `${p.nome}: ${envios(p.c)} envios (${p.c.fria} frias, ${p.c.quente} quentes, ${p.c.follow} follows) e ${p.c.conversao} ${p.c.conversao === 1 ? "conversão" : "conversões"}`);
   const lista = (itens: Transferencias["recebidos"], palavra: string) =>
     itens.map((i) => `${i.lead}, ${palavra} ${i.outra}`).join("; ");
   return [
@@ -161,5 +176,6 @@ export function relatorioDaSdr(
     `${c.conversao} ${c.conversao === 1 ? "conversão" : "conversões"}`,
     "",
     `Total de envios: ${envios(c)} de ${META_ENVIOS_DIA}`,
+    ...(linhasPerfil.length ? ["", "Por perfil", ...linhasPerfil] : []),
   ].join("\n");
 }

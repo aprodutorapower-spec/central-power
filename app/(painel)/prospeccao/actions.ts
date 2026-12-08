@@ -1,21 +1,22 @@
 "use server";
 
 import { hoje } from "@/lib/datas";
-import { itemDoChecklist, TIPOS_TOQUE, type TipoToque } from "@/lib/prospeccao";
+import { ehPerfil, itemDoChecklist, TIPOS_TOQUE, type PerfilToque, type TipoToque } from "@/lib/prospeccao";
 import { obterSessao } from "@/lib/sessao";
 
-export type ToqueDoDia = { tipo: string; criado_em: string };
+export type ToqueDoDia = { tipo: string; criado_em: string; perfil?: string | null };
 export type Resposta = { erro?: string };
 
 // A tela já mostrou o clique (atualização otimista); a ação só grava e avisa se
 // falhou. Sem reler a lista a cada clique: era o que deixava o toque lento.
 // Quem garante que é a própria SDR e que é "agora" é o banco.
-export async function registrarToque(tipo: TipoToque): Promise<Resposta> {
+export async function registrarToque(tipo: TipoToque, perfilDoToque: PerfilToque): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
   if (perfil?.papel !== "sdr") return { erro: "Só a SDR registra toques." };
   if (!TIPOS_TOQUE.includes(tipo)) return { erro: "Toque inválido." };
+  if (!ehPerfil(perfilDoToque)) return { erro: "Escolha o perfil do Instagram." };
 
-  const { error } = await supabase.from("toques").insert({ sdr_id: perfil.id, tipo });
+  const { error } = await supabase.from("toques").insert({ sdr_id: perfil.id, tipo, perfil: perfilDoToque });
   return error ? { erro: "Não gravou. Confira a internet e toque de novo." } : {};
 }
 
@@ -46,7 +47,7 @@ export async function toquesDeHoje(): Promise<ToqueDoDia[]> {
   if (!perfil) return [];
   const { data } = await supabase
     .from("toques")
-    .select("tipo, criado_em")
+    .select("tipo, criado_em, perfil")
     .eq("sdr_id", perfil.id)
     .eq("dia", hoje())
     .order("criado_em");
