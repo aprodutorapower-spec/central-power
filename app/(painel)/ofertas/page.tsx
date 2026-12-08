@@ -170,7 +170,7 @@ export default async function OfertasPage() {
         <section className="mt-10">
           <h2 className="font-semibold">Motivos de perda</h2>
           <p className="text-sm text-apagado">
-            A closer escolhe um destes ao marcar Perdido. &quot;Antes da call&quot; não conta como call realizada.
+            O closer escolhe um destes ao marcar Perdido. &quot;Antes da call&quot; não conta como call realizada.
           </p>
           <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao">
             {(motivos ?? []).map((m) => (

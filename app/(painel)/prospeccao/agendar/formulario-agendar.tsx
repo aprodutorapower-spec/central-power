@@ -150,7 +150,7 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
           <label className="block">
             <span className={ROTULO}>Closer</span>
             <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Closer" className={CAMPO}>
-              <option value="">Todas as closers</option>
+              <option value="">Todos os closers</option>
               {closers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nome}
@@ -328,7 +328,7 @@ export function LiberarHorario({ lead }: { lead: string }) {
     <section className="mt-8 rounded-xl border border-borda bg-cartao p-4">
       <h2 className="font-semibold">O lead ainda não escolheu outro horário?</h2>
       <p className="mt-1 text-sm text-apagado">
-        Libere o horário: a call sai da agenda da closer (e da Google Agenda dela) e o lead fica em &quot;Calls para
+        Libere o horário: a call sai da agenda do closer (e da Google Agenda dele) e o lead fica em &quot;Calls para
         marcar&quot; até você combinar o novo horário.
       </p>
       {aberto ? (

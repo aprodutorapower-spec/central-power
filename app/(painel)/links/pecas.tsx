@@ -67,7 +67,7 @@ export function FormLink({ link, aoFechar }: { link?: Link; aoFechar?: () => voi
       {link ? (
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="ativo" value="sim" defaultChecked={link.ativo} className="h-5 w-5 accent-power" />
-          Ativo (aparece para as closers)
+          Ativo (aparece para os closers)
         </label>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -117,7 +117,7 @@ export function AcoesDoAdmin({ link }: { link: Link }) {
         <input type="hidden" name="id" value={link.id} />
         <p>
           Excluir o link de <span className="font-semibold">{link.condicao || "R$ " + link.valor}</span>? Para só
-          esconder das closers, use Editar e desmarque “Ativo”.
+          esconder dos closers, use Editar e desmarque “Ativo”.
         </p>
         <div className="mt-2 flex items-center gap-3">
           <button disabled={excluindo} className="rounded-lg bg-power px-3 py-1.5 font-semibold hover:brightness-125 disabled:opacity-60">

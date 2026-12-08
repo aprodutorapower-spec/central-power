@@ -154,7 +154,7 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         <section className="mt-10">
           <h2 className="font-semibold">Da Google Agenda nos próximos 7 dias</h2>
           <p className="text-sm text-apagado">
-            Compromissos deixam o horário ocupado; LIVRE abre horário extra. Os títulos só {propria ? "você" : "ela"} e o admin
+            Compromissos deixam o horário ocupado; LIVRE abre horário extra. Os títulos só {propria ? "você" : "ele"} e o admin
             veem.
           </p>
           {doGoogle?.length ? (

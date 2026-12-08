@@ -101,7 +101,7 @@ export async function decidirPedido(_anterior: Resultado, f: FormData): Promise<
 
 export async function pedirCondicao(_anterior: Resultado, f: FormData): Promise<Resultado> {
   const sessao = await obterSessao();
-  if (sessao.perfil?.papel !== "closer") return { erro: "Só a closer pede condição." };
+  if (sessao.perfil?.papel !== "closer") return { erro: "Só o closer pede condição." };
   const motivo = texto(f, "motivo");
   if (!motivo) return { erro: "Explique o motivo do pedido." };
   const entrada = numeroBR(texto(f, "entrada")) ?? 0;

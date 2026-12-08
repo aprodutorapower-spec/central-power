@@ -239,10 +239,10 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
 // Erros que o banco devolve, em português para a tela.
 const ERROS: Record<string, string> = {
   SEM_PERMISSAO: "Você não tem permissão para isso.",
-  CLOSER_INVALIDA: "Escolha uma closer ativa.",
+  CLOSER_INVALIDA: "Escolha um closer ativo.",
   ANTECEDENCIA: "A call precisa ser marcada com pelo menos 2 horas de antecedência.",
   LIMITE_HORA: "Limite de 30 agendamentos por hora atingido. Espere um pouco.",
-  HORARIO_OCUPADO: "Essa closer já tem call nesse horário. Escolha outro.",
+  HORARIO_OCUPADO: "Esse closer já tem call nesse horário. Escolha outro.",
   NOME_WHATSAPP: "Nome e WhatsApp são obrigatórios.",
   LEAD_INVALIDO: "Esse lead não pode ser alterado por você agora. Recarregue a página.",
   STATUS_INVALIDO: "Status inválido.",
@@ -253,8 +253,8 @@ const ERROS: Record<string, string> = {
   OFERTA: "Oferta inválida.",
   PEDIDO: "Esse pedido já foi decidido.",
   DECISAO: "Decisão inválida.",
-  HORARIO_FORA: "Esse horário não está liberado na agenda da closer.",
-  CLOSER_AUSENTE: "A closer está ausente nesse horário.",
+  HORARIO_FORA: "Esse horário não está liberado na agenda do closer.",
+  CLOSER_AUSENTE: "O closer está ausente nesse horário.",
   HORARIO_RESERVADO: "Outra SDR está segurando esse horário. Escolha outro.",
   LIMITE_RESERVAS: "Você já tem 3 horários reservados. Solte um ou agende antes de reservar outro.",
   FAIXAS_DEMAIS: "No máximo 12 faixas por dia.",

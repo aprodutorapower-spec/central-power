@@ -615,7 +615,7 @@ function AbaVenda({ lead, nomes }: { lead: LeadFicha | null; nomes: Record<strin
         <Linha rotulo="Total">{v.total != null ? reais(Number(v.total)) : "—"}</Linha>
         {lead.proposta != null ? <Linha rotulo="Proposta na call">{reais(Number(lead.proposta))}</Linha> : null}
         {v.referido ? <Linha rotulo="Indicação">Lead referido</Linha> : null}
-        <Linha rotulo="Anotação da closer">
+        <Linha rotulo="Anotação do closer">
           <span className="whitespace-pre-line">{texto(lead.obs_closer)}</span>
         </Linha>
       </Bloco>

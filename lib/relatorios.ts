@@ -340,7 +340,7 @@ export function relatorioDoDia(
     for (const k of ["Eusouomac", "Arthur", "Sem perfil"]) if (perfis.get(k)) linhas.push(`${k}: ${perfis.get(k)}`);
   }
   if (closers.length) {
-    linhas.push("", "Reuniões das closers");
+    linhas.push("", "Reuniões dos closers");
     for (const c of closers) {
       const n = numeros(p, leads, toques, motivos, { closer: c.id });
       linhas.push(`${c.nome}: ${n.calls} ${n.calls === 1 ? "agendada" : "agendadas"}, ${n.realizadas} ${n.realizadas === 1 ? "realizada" : "realizadas"}`);

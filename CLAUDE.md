@@ -33,6 +33,7 @@ Fluxo de cada etapa: build, lint, tipos, `scripts/isolamento.mjs`, publicar, rel
 - No teste de navegador da tela Estrategistas, achar a linha pelo `li` que contém o nome fictício: um seletor mais solto clicou na linha do Alan e trocou a senha real dele (16/10/2026).
 
 ## Cuidados aprendidos
+- Closer é sempre no masculino (Ricardo, 07/12/2026): "o closer", "os closers", "dos closers", "ele", em tela, mensagem e resposta para ele. Os textos da Central foram trocados nessa data.
 - Constante usada pelo servidor e pelo navegador mora em `lib/`, nunca num arquivo "use client": importada de lá numa página do servidor, ela chega vazia e a página quebra (foi o erro 500 da etapa 4). Build, lint e tipos não pegam isso.
 - Por isso, antes de dar uma etapa por pronta, abrir as telas num navegador de verdade (Chrome sem janela via puppeteer-core, instalado fora do projeto) com usuários fictícios e clicar nos botões; apagar os dados no final.
 - Cores: destaque só no vermelho da logo (`power`); `power-claro` é só para texto pequeno; amarelo e verde só no semáforo (status e prazos). O Ricardo rejeitou o amarelo-alaranjado em selos.

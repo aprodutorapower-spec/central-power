@@ -112,7 +112,7 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
 
       {typeof params.movidas === "string" ? (
         <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
-          Remanejado: {params.movidas} {params.movidas === "1" ? "call foi" : "calls foram"} para outra closer;{" "}
+          Remanejado: {params.movidas} {params.movidas === "1" ? "call foi" : "calls foram"} para outro closer;{" "}
           {String(params.devolvidas ?? 0)} {params.devolvidas === "1" ? "voltou" : "voltaram"} para as SDRs remarcarem.
         </p>
       ) : null}
@@ -123,7 +123,7 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
             {c.nome} está ausente e tem {c.calls} {c.calls === 1 ? "call marcada" : "calls marcadas"} no período.
           </p>
           <p className="text-sm text-apagado">
-            Remanejar passa cada call para outra closer livre no mesmo horário (quem tem menos calls no dia
+            Remanejar passa cada call para outro closer livre no mesmo horário (quem tem menos calls no dia
             primeiro). A que não couber volta para a SDR remarcar.
           </p>
           <Remanejar closer={c.id} />
@@ -132,7 +132,7 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
 
       {closers.length === 0 ? (
         <p className="mt-6 rounded-xl border border-borda bg-cartao p-4 text-sm">
-          Nenhuma closer ativa. Cadastre em Equipe de vendas.
+          Nenhum closer ativo. Cadastre em Equipe de vendas.
         </p>
       ) : (
         <>
@@ -247,7 +247,7 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
 
           <section className="mt-10">
             <h2 className="font-semibold">Ausências</h2>
-            <p className="text-sm text-apagado">Férias, folga, doença: a closer some da agenda das SDRs no período.</p>
+            <p className="text-sm text-apagado">Férias, folga, doença: o closer some da agenda das SDRs no período.</p>
             <NovaAusencia closers={closers} hoje={dia} />
             {ausencias?.length ? (
               <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">

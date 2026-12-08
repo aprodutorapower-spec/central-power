@@ -65,14 +65,14 @@ export function ConexaoGoogle({
         </>
       ) : estado === "caiu" ? (
         <p className="mt-1 text-power-claro" role="alert">
-          A conexão com o Google caiu (senha trocada ou acesso tirado). {propria ? "Conecte de novo." : "Peça para ela conectar de novo."}
+          A conexão com o Google caiu (senha trocada ou acesso tirado). {propria ? "Conecte de novo." : "Peça para ele conectar de novo."}
           {" "}Enquanto isso, valem só as faixas abaixo.
         </p>
       ) : (
         <p className="mt-1 text-apagado">
           {propria
             ? "Conecte a sua Google Agenda: as calls entram nela com o link do Meet, e os seus compromissos deixam o horário ocupado para as SDRs."
-            : "Ela ainda não conectou a Google Agenda. Só ela consegue conectar, entrando com o login dela."}
+            : "Ele ainda não conectou a Google Agenda. Só ele consegue conectar, entrando com o login dele."}
         </p>
       )}
 

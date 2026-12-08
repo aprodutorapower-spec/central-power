@@ -130,7 +130,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
             </p>
           </>
         ) : (
-          <p className="mt-2 text-sm text-apagado">Nenhuma closer com movimento.</p>
+          <p className="mt-2 text-sm text-apagado">Nenhum closer com movimento.</p>
         )}
       </section>
 

@@ -143,7 +143,7 @@ export default async function ComissoesPage({ searchParams }: PageProps<"/comiss
             )}
           </>
         ) : (
-          <p className="mt-2 text-sm text-apagado">Nenhuma closer no mês.</p>
+          <p className="mt-2 text-sm text-apagado">Nenhum closer no mês.</p>
         )}
       </section>
 

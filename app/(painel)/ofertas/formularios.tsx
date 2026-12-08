@@ -66,7 +66,7 @@ export function EditarOferta({ oferta }: { oferta?: Oferta }) {
           <span className={ROTULO}>O que entrega (um item por linha)</span>
           <textarea name="entregaveis" rows={5} defaultValue={oferta?.entregaveis.join("\n")} className={CAMPO} />
         </label>
-        {oferta ? <Marca nome="ativa" rotulo="Oferta ativa (aparece para a closer)" ligado={oferta.ativa} /> : null}
+        {oferta ? <Marca nome="ativa" rotulo="Oferta ativa (aparece para o closer)" ligado={oferta.ativa} /> : null}
         <button disabled={salvando} className={BOTAO}>
           {salvando ? "Salvando…" : oferta ? "Salvar oferta" : "Criar oferta"}
         </button>

@@ -66,7 +66,7 @@ export default async function AgendarPage({ searchParams }: PageProps<"/prospecc
         </p>
       )}
       {maisAntiga !== undefined ? (
-        <p className="mt-1 text-xs text-apagado">Google Agenda das closers {lidaHa(maisAntiga, new Date(diasAtras(0)))}.</p>
+        <p className="mt-1 text-xs text-apagado">Google Agenda dos closers {lidaHa(maisAntiga, new Date(diasAtras(0)))}.</p>
       ) : null}
       {leadId && !lead ? (
         <p className="mt-6 rounded-xl border border-borda bg-cartao p-4 text-sm">
@@ -74,7 +74,7 @@ export default async function AgendarPage({ searchParams }: PageProps<"/prospecc
         </p>
       ) : closers.length === 0 ? (
         <p className="mt-6 rounded-xl border border-borda bg-cartao p-4 text-sm">
-          Ainda não há closer ativa na Central. Fale com o Ricardo.
+          Ainda não há closer ativo na Central. Fale com o Ricardo.
         </p>
       ) : (
         <FormularioAgendar

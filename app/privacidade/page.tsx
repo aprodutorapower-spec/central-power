@@ -19,17 +19,17 @@ export default function PrivacidadePage() {
 
       <h2 className="mt-6 font-semibold">O que fazemos com a sua Google Agenda</h2>
       <p className="mt-2">
-        Quando uma closer conecta a própria Google Agenda, a Central pede só a permissão de ver e editar eventos
+        Quando um closer conecta a própria Google Agenda, a Central pede só a permissão de ver e editar eventos
         da agenda principal. Com ela, a Central:
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
         <li>lê os eventos das próximas duas semanas (e dos últimos três dias) para saber quais horários estão livres;</li>
         <li>cria, muda e apaga os eventos das calls marcadas pela equipe, com o link do Google Meet;</li>
-        <li>cria e apaga os eventos de bloqueio que a própria closer pede na Central.</li>
+        <li>cria e apaga os eventos de bloqueio que o próprio closer pede na Central.</li>
       </ul>
       <p className="mt-2">
         A Central não lê e-mails, contatos, arquivos nem outras agendas. Os títulos dos compromissos só aparecem
-        para a própria closer e para o administrador; o resto da equipe vê o horário apenas como ocupado.
+        para o próprio closer e para o administrador; o resto da equipe vê o horário apenas como ocupado.
       </p>
 
       <h2 className="mt-6 font-semibold">Guarda e segurança</h2>

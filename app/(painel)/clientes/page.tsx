@@ -185,7 +185,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
       ) : (
         <p className="mt-6 rounded-xl border border-borda bg-cartao p-6 text-sm text-apagado">
           {ver === "andamento"
-            ? "Nenhum cliente em andamento. Quando uma closer registrar uma venda no CRM, o cliente aparece aqui na hora."
+            ? "Nenhum cliente em andamento. Quando um closer registrar uma venda no CRM, o cliente aparece aqui na hora."
             : "Nenhum cliente encerrado."}
         </p>
       )}
