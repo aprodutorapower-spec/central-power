@@ -12,19 +12,19 @@ export type Resposta = { erro?: string };
 // Quem garante que é a própria SDR e que é "agora" é o banco.
 export async function registrarToque(tipo: TipoToque, perfilDoToque: PerfilToque): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
-  if (perfil?.papel !== "sdr") return { erro: "Só a SDR registra toques." };
-  if (!TIPOS_TOQUE.includes(tipo)) return { erro: "Toque inválido." };
+  if (perfil?.papel !== "sdr") return { erro: "Só a SDR registra touch points." };
+  if (!TIPOS_TOQUE.includes(tipo)) return { erro: "Touch point inválido." };
   if (!ehPerfil(perfilDoToque)) return { erro: "Escolha o perfil do Instagram." };
 
   const { error } = await supabase.from("toques").insert({ sdr_id: perfil.id, tipo, perfil: perfilDoToque });
-  return error ? { erro: "Não gravou. Confira a internet e toque de novo." } : {};
+  return error ? { erro: "Não gravou. Confira a internet e clique de novo." } : {};
 }
 
 // Apaga o último toque de hoje (nunca um agendamento). As ações do Next rodam
 // uma de cada vez, na ordem dos cliques: um toque ainda a caminho grava antes.
 export async function desfazerUltimoToque(): Promise<Resposta> {
   const { supabase, perfil } = await obterSessao();
-  if (perfil?.papel !== "sdr") return { erro: "Só a SDR desfaz toques." };
+  if (perfil?.papel !== "sdr") return { erro: "Só a SDR desfaz touch points." };
 
   const { data: ultimo } = await supabase
     .from("toques")
@@ -35,7 +35,7 @@ export async function desfazerUltimoToque(): Promise<Resposta> {
     .order("criado_em", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!ultimo) return { erro: "Nenhum toque hoje para desfazer." };
+  if (!ultimo) return { erro: "Nenhum touch point hoje para desfazer." };
 
   const { error } = await supabase.from("toques").delete().eq("id", ultimo.id);
   return error ? { erro: "Não foi possível desfazer." } : {};

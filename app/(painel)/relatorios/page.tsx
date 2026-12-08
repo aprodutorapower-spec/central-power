@@ -117,7 +117,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
           ])}
         />
         <p className="mt-2 text-xs text-apagado">
-          Envios e conversões pelo perfil que a SDR escolheu ao registrar o toque (os de antes de 07/12/2026 ficaram sem
+          Envios e conversões pelo perfil que a SDR escolheu ao registrar o touch point (os de antes de 07/12/2026 ficaram sem
           perfil). Agendamentos, calls e vendas pelo perfil marcado no lead.
         </p>
       </section>

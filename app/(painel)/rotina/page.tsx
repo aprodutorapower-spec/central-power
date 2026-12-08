@@ -92,8 +92,8 @@ export default async function RotinaPage() {
                 <h2 className="font-semibold">{sdr.nome}</h2>
                 <span className="text-xs text-apagado">
                   {ultimo
-                    ? `último toque ${String(horaSP(new Date(ultimo.criado_em)).hora).padStart(2, "0")}:${String(horaSP(new Date(ultimo.criado_em)).minuto).padStart(2, "0")}`
-                    : "nenhum toque hoje"}
+                    ? `último touch point ${String(horaSP(new Date(ultimo.criado_em)).hora).padStart(2, "0")}:${String(horaSP(new Date(ultimo.criado_em)).minuto).padStart(2, "0")}`
+                    : "nenhum touch point hoje"}
                 </span>
               </div>
               <div className="mt-3 flex items-baseline justify-between gap-3">

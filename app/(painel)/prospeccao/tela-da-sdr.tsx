@@ -214,7 +214,7 @@ export function TelaDaSdr({ nome, dia, horaInicial, toquesIniciais, marcadosInic
             disabled={!podeDesfazer}
             className="mt-4 w-full touch-manipulation rounded-lg py-2 text-sm text-apagado hover:text-texto disabled:opacity-40"
           >
-            Desfazer o último toque
+            Desfazer o último touch point
           </button>
           <p className="mt-2 text-center text-xs text-apagado">
             Envio = fria + quente + follow-up. Conversão é o lead respondendo e não conta como envio.
