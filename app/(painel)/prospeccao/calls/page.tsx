@@ -58,6 +58,23 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
   const motivosDeFalta = new Set((motivos ?? []).filter((m) => m.nao_compareceu).map((m) => m.id));
   const motivosAtivos = (motivos ?? []).filter((m) => m.ativo);
   const paraMarcar = leads.filter((l) => l.status !== "aceitou" && voltouParaMarcar(l, dia, motivosDeFalta));
+  // Calls que voltaram porque o closer apagou o evento da agenda Google.
+  const remarcar = paraMarcar.filter((l) => l.status === "remarcar").map((l) => l.id);
+  const { data: apagadas } = remarcar.length
+    ? await supabase
+        .from("lead_eventos")
+        .select("lead_id, criado_em, detalhe")
+        .in("lead_id", remarcar)
+        .eq("para_status", "remarcar")
+        .order("criado_em", { ascending: false })
+    : { data: [] };
+  const tiradaDaAgenda = new Set<string>();
+  const vistos = new Set<string>();
+  for (const e of apagadas ?? []) {
+    if (vistos.has(e.lead_id)) continue;
+    vistos.add(e.lead_id);
+    if ((e.detalhe as { origem?: string } | null)?.origem === "google_apagado") tiradaDaAgenda.add(e.lead_id);
+  }
   const aceitaram = leads
     .filter((l) => l.status === "aceitou")
     .sort((a, b) => (a.retomar_em ?? "").localeCompare(b.retomar_em ?? ""));
@@ -126,7 +143,11 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
 
       <Secao titulo="Calls para marcar" vazio="Nada voltou para você marcar.">
         {paraMarcar.map((l) => (
-          <Linha key={l.id} lead={l} detalhe={`${perdidoPorFalta(l, motivosDeFalta) ? NOME_STATUS.noshow : NOME_STATUS[l.status as "noshow"]}${closer(l) ? ` com ${closer(l)}` : ""}`}>
+          <Linha key={l.id} lead={l} detalhe={
+            tiradaDaAgenda.has(l.id)
+              ? `${closer(l) || "O closer"} tirou a call de ${formatarQuando(l.inicio)} da agenda dele. Combine um novo horário com o lead.`
+              : `${perdidoPorFalta(l, motivosDeFalta) ? NOME_STATUS.noshow : NOME_STATUS[l.status as "noshow"]}${closer(l) ? ` com ${closer(l)}` : ""}`
+          }>
             <Link href={`/prospeccao/agendar?lead=${l.id}`} className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
               Marcar de novo
             </Link>

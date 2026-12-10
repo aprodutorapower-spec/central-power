@@ -24,6 +24,7 @@ import {
   acaoDoGoogle,
   DIAS_LIDOS_ANTES,
   DIAS_LIDOS_DEPOIS,
+  eventoApagado,
   instanteDoEvento,
   lerTitulo,
   liberaAgenda,
@@ -129,7 +130,20 @@ async function lerAgenda(ctx: Contexto, closer: string) {
 
     const porId = new Map(itens.map((i) => [i.id, i]));
     for (const call of calls) {
-      const ev = porId.get(call.google_evento_id!);
+      let ev = porId.get(call.google_evento_id!) ?? null;
+      // Fora da lista: confere direto se o evento foi apagado no Google (a
+      // lista não traz eventos apagados nem os que estão fora da janela lida).
+      if (!ev && eventoApagado(call, null, agora)) {
+        try {
+          ev = await lerEvento(acesso, call.google_evento_id!);
+        } catch (erro) {
+          if (!(erro instanceof ErroDaAgenda && (erro.situacao === 404 || erro.situacao === 410))) throw erro;
+        }
+      }
+      if (eventoApagado(call, ev, agora)) {
+        await admin.rpc("aplicar_google", { p_lead: call.id, p_acao: "apagado", p_inicio: null });
+        continue;
+      }
       if (!ev || ev.status === "cancelled") continue;
       const acao = acaoDoGoogle(call, ev, agora);
       if (acao) {

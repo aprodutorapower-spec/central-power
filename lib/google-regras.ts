@@ -153,6 +153,16 @@ export function acaoDoGoogle(call: CallParaGoogle, ev: EventoDoGoogle, agora: Da
   return null;
 }
 
+// O closer apagou o evento da call no Google (Ricardo, 10/12/2026: calls da
+// Central que não estavam na agenda). Call marcada e ainda por acontecer cujo
+// evento sumiu ou foi cancelado volta para a SDR remarcar: a Central nunca
+// mostra uma call que não está na agenda do closer. Call que já passou fica
+// como está (pode ter acontecido).
+export function eventoApagado(call: { status: string; inicio: string | null }, ev: EventoDoGoogle | null, agora: Date) {
+  if (call.status !== "agendado" || !(ms(call.inicio) > agora.getTime())) return false;
+  return !ev || ev.status === "cancelled";
+}
+
 // Call que não ocupa mais a agenda: o evento sai do Google.
 export function liberaAgenda(status: string, inicio: string | null, agora: Date) {
   return (

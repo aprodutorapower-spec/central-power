@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   acaoDoGoogle,
+  eventoApagado,
   lerTitulo,
   liberaAgenda,
   lidaHa,
@@ -149,4 +150,13 @@ test("selo de leitura", () => {
   assert.equal(lidaHa("2026-12-09T11:59:30Z", agora), "lida agora");
   assert.equal(lidaHa("2026-12-09T11:50:00Z", agora), "lida há 10 min");
   assert.equal(lidaHa("2026-12-09T10:00:00Z", agora), "lida há 2 horas");
+});
+
+test("evento apagado no Google devolve a call futura para a SDR", () => {
+  assert.equal(eventoApagado(call, null, antes), true);
+  assert.equal(eventoApagado(call, ev({ status: "cancelled" }), antes), true);
+  assert.equal(eventoApagado(call, ev({}), antes), false);
+  // Call que já passou ou que não está mais marcada: não mexe.
+  assert.equal(eventoApagado(call, null, new Date("2026-12-10T14:00:00Z")), false);
+  assert.equal(eventoApagado({ ...call, status: "realizada" }, null, antes), false);
 });
