@@ -67,12 +67,12 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
     .filter((l) => !usados.has(l.id) && (l.status !== "perdido" || l.atualizado_em >= desde))
     .sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
 
+  const closer = (l: LeadLido) => (l.closer_id ? (nomes[l.closer_id] ?? "closer") : "");
+
   const callNova = typeof nova === "string" ? leads.find((l) => l.id === nova && l.status === "agendado") : undefined;
   const quadro = callNova
-    ? textoNovaCall({ ...callNova, seller: perfil.nome, inicio: callNova.inicio })
+    ? textoNovaCall({ ...callNova, seller: perfil.nome, closer: closer(callNova) || "closer" })
     : null;
-
-  const closer = (l: LeadLido) => (l.closer_id ? (nomes[l.closer_id] ?? "closer") : "");
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -168,6 +168,12 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
                 Link do Meet
               </a>
             ) : null}
+            <BotaoCopiar
+              texto={textoNovaCall({ ...l, seller: perfil.nome, closer: closer(l) || "closer" })}
+              className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+            >
+              Copiar resumo
+            </BotaoCopiar>
             <Link
               href={`/prospeccao/agendar?lead=${l.id}&remarcar=sim`}
               className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"

@@ -99,7 +99,7 @@ test("valor digitado no jeito brasileiro", () => {
 });
 
 test("quadro de nova call agendada", () => {
-  const texto = textoNovaCall({
+  const base = {
     nome: "Ana Teste",
     instagram: "@anateste",
     email: "",
@@ -107,9 +107,13 @@ test("quadro de nova call agendada", () => {
     seller: "Bia",
     perfil: "eusouomac",
     inicio: "2026-12-10T17:00:00Z",
-  });
+    closer: "Kiko",
+    origem: "seguidor",
+  };
   assert.equal(
-    texto,
-    "NOVA CALL AGENDADA\n\nNome: Ana Teste\nInstagram: @anateste\nEmail:\nNúmero: 11999990000\n\nSeller: Bia\nPerfil: Eusouomac\n\nData e horário: Qui 10/12, 14:00",
+    textoNovaCall(base),
+    "NOVA CALL AGENDADA\n\nNome: Ana Teste\nInstagram: @anateste\nEmail:\nNúmero: 11999990000\nComo chegou: Seguidor do Instagram\n\nSeller: Bia\nPerfil: Eusouomac\n\nCloser: Kiko\nData e horário: Qui 10/12, 14:00 (horário de Brasília)",
   );
+  const completo = textoNovaCall({ ...base, meet_link: "https://meet.google.com/abc", observacao: " quer parcelar " });
+  assert.ok(completo.endsWith("\nLink da call: https://meet.google.com/abc\nObservação: quer parcelar"));
 });

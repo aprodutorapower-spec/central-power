@@ -311,8 +311,16 @@ export function textoNovaCall(c: {
   seller: string;
   perfil: string | null;
   inicio: string | null;
+  closer: string;
+  origem?: string | null;
+  meet_link?: string | null;
+  observacao?: string | null;
 }) {
   const perfil = PERFIS_ORIGEM.find(([chave]) => chave === c.perfil)?.[1] ?? c.perfil ?? "";
+  const extras = [
+    c.meet_link ? `Link da call: ${c.meet_link}` : null,
+    c.observacao?.trim() ? `Observação: ${c.observacao.trim()}` : null,
+  ].filter((l): l is string => l != null);
   return [
     "NOVA CALL AGENDADA",
     "",
@@ -320,11 +328,14 @@ export function textoNovaCall(c: {
     `Instagram: ${c.instagram ?? ""}`,
     `Email: ${c.email ?? ""}`,
     `Número: ${c.whatsapp}`,
+    `Como chegou: ${c.origem ? nomeDaOrigem(c.origem) : ""}`,
     "",
     `Seller: ${c.seller}`,
     `Perfil: ${perfil}`,
     "",
-    `Data e horário: ${formatarQuando(c.inicio)}`,
+    `Closer: ${c.closer}`,
+    `Data e horário: ${formatarQuando(c.inicio)} (horário de Brasília)`,
+    ...extras,
   ]
     .map((l) => l.trimEnd())
     .join("\n");
