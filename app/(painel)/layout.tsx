@@ -101,6 +101,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const, grupo: LANCAMENTOS },
         { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const, grupo: LANCAMENTOS },
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const },
+        { href: "/painel-vendas", rotulo: "Painel de vendas", curto: "Painel", icone: "relatorios" as const, grupo: VENDAS },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
         { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const, grupo: VENDAS },
