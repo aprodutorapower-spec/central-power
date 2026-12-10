@@ -105,3 +105,19 @@ export async function desconectarGoogle(): Promise<Resultado> {
   await admin.from("eventos_google").delete().eq("closer_id", eu);
   return pronto("Google Agenda desconectada.");
 }
+
+// Link da página de agendamento do Google: a Central confere todo dia se os
+// horários de lá batem com os daqui (lib/conferencia-agenda.ts).
+export async function salvarPagina(closer: string, link: string): Promise<Resultado> {
+  const sessao = await daAgenda();
+  if (!sessao) return { erro: "Sem permissão." };
+  const limpo = link.trim();
+  if (limpo && !/^https:\/\/(calendar\.google\.com\/calendar\/(u\/\d+\/)?appointments\/schedules\/[A-Za-z0-9_-]+|calendar\.app\.google\/[A-Za-z0-9_-]+)\/?$/.test(limpo)) {
+    return {
+      erro: "Esse não parece o link de uma página de agendamento do Google. Ele começa com https://calendar.app.google/ ou https://calendar.google.com/calendar/appointments/.",
+    };
+  }
+  const { error } = await sessao.supabase.rpc("salvar_pagina_agendamento", { p_closer: closer, p_link: limpo });
+  if (error) return { erro: mensagemDeErro(error) };
+  return pronto(limpo ? "Link salvo. A próxima conferência já usa esta página." : "Link tirado. Esta agenda não será mais conferida.");
+}

@@ -109,3 +109,22 @@ test("erro numa rodada só não vira tarefa; duas rodadas seguidas viram", () =>
   const nunca = lancamento({ berry_conferido_em: null, berry_erro: "A Berry não reconheceu essa chave." });
   assert.deepEqual(chaves([nunca]), ["l1:berry:erro"]);
 });
+
+test("agenda diferente da página do Google vira uma tarefa por closer", () => {
+  const avisos = avisosParaAsana({
+    lancamentos: [],
+    rotinas: ROTINAS_EM_DIA,
+    hoje: HOJE,
+    agora: AGORA,
+    agendas: [
+      { closer_id: "c1", nome: "Ana", diferencas: [{ tipo: "so_na_central", inicio: "2026-10-12T15:00:00.000Z" }], erro: null },
+      { closer_id: "c2", nome: "Bia", diferencas: [], erro: null },
+      { closer_id: "c3", nome: "Caio", diferencas: [], erro: "A página não abriu" },
+    ],
+  });
+  assert.deepEqual(
+    avisos.map((a) => a.chave),
+    ["agenda:c1:diferente", "agenda:c3:erro"],
+  );
+  assert.match(avisos[0].detalhe, /A Central oferece e a página do Google não: seg 12\/10 12h\./);
+});

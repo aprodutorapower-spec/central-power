@@ -8,6 +8,7 @@ import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
+import { ConferenciaDaPagina, type Conferencia } from "./conferencia";
 import { ApagarAusencia, NovaAusencia, Remanejar } from "./pecas";
 
 const DIAS = 7;
@@ -102,6 +103,14 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
 
   const dias = Array.from({ length: DIAS }, (_, i) => somarDias(inicio, i));
 
+  // Conferência diária com as páginas de agendamento do Google.
+  const [{ data: paginas }, { data: conferencias }] = await Promise.all([
+    supabase.from("agenda_closer").select("perfil_id, pagina_agendamento"),
+    supabase.from("conferencias_agenda").select("closer_id, conferido_em, horarios_pagina, diferencas, erro"),
+  ]);
+  const linkDe = new Map((paginas ?? []).map((p) => [p.perfil_id, p.pagina_agendamento as string | null]));
+  const conferenciaDe = new Map(((conferencias ?? []) as (Conferencia & { closer_id: string })[]).map((c) => [c.closer_id, c]));
+
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="text-2xl font-semibold">Agendas</h1>
@@ -116,6 +125,31 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
           {String(params.devolvidas ?? 0)} {params.devolvidas === "1" ? "voltou" : "voltaram"} para as SDRs remarcarem.
         </p>
       ) : null}
+
+      <section className="mt-6 rounded-xl border border-borda bg-cartao p-4">
+        <h2 className="font-semibold">Conferência com as páginas de agendamento do Google</h2>
+        <p className="text-sm text-apagado">
+          Três vezes por dia a Central abre a página de agendamento de cada closer e confere se os horários são os mesmos
+          daqui. Diferença também vira tarefa no Asana.
+        </p>
+        <ul className="mt-2 divide-y divide-borda">
+          {closers.map((c) => (
+            <li key={c.id} className="py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-semibold">{c.nome}</span>
+                <Link href={`/horarios?closer=${c.id}`} className="text-sm text-apagado hover:text-texto">
+                  {linkDe.get(c.id) ? "Horários e link da página" : "Cadastrar o link da página"}
+                </Link>
+              </div>
+              {linkDe.get(c.id) ? (
+                <ConferenciaDaPagina conferencia={conferenciaDe.get(c.id) ?? null} agora={agora} />
+              ) : (
+                <p className="mt-1 text-sm text-power-claro">Sem link da página de agendamento: esta agenda não é conferida.</p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {alertas.map((c) => (
         <section key={c.id} className="mt-4 rounded-xl border border-power/60 bg-cartao p-4">

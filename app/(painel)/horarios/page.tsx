@@ -10,6 +10,8 @@ import { formatarQuando } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
 import { Bloqueios, EditorDeHorarios } from "./editor";
 import { ConexaoGoogle, type EstadoGoogle } from "./google";
+import { PaginaDeAgendamento } from "./pagina";
+import { ConferenciaDaPagina } from "../agendas/conferencia";
 
 const SEMANA_DIAS = 6;
 
@@ -66,9 +68,13 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         : "conectada";
   const agora = new Date(diasAtras(0));
 
-  const [{ data: config }, { data: faixas }, { data: bloqueios }, { data: ausencias }, { data: calls }] =
+  const [{ data: config }, { data: faixas }, { data: bloqueios }, { data: ausencias }, { data: calls }, { data: conferencia }] =
     await Promise.all([
-      supabase.from("agenda_closer").select("duracao_min, intervalo_min").eq("perfil_id", alvo.id).maybeSingle(),
+      supabase
+        .from("agenda_closer")
+        .select("duracao_min, intervalo_min, pagina_agendamento")
+        .eq("perfil_id", alvo.id)
+        .maybeSingle(),
       supabase.from("faixas_horario").select("dia_semana, inicio, fim").eq("closer_id", alvo.id),
       supabase
         .from("bloqueios")
@@ -90,6 +96,11 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         .gte("inicio", `${dia}T00:00:00-03:00`)
         .lte("inicio", fimDaSemana)
         .order("inicio"),
+      supabase
+        .from("conferencias_agenda")
+        .select("conferido_em, horarios_pagina, diferencas, erro")
+        .eq("closer_id", alvo.id)
+        .maybeSingle(),
     ]);
 
   const iniciais: Faixa[] = (faixas ?? []).map((f) => ({
@@ -119,6 +130,16 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         erro={situacao?.reconectar ? null : (situacao?.erro ?? null)}
         aviso={typeof params.google === "string" ? params.google : null}
       />
+
+      <section className="mt-6 rounded-xl border border-borda bg-cartao p-4">
+        <h2 className="font-semibold">Conferência com a página de agendamento do Google</h2>
+        <p className="text-sm text-apagado">
+          Três vezes por dia a Central abre esta página e confere se os horários de lá são os mesmos daqui. Se mudar a
+          página do Google, mude também as faixas abaixo.
+        </p>
+        <PaginaDeAgendamento closer={alvo.id} link={config?.pagina_agendamento ?? ""} propria={propria} />
+        {config?.pagina_agendamento ? <ConferenciaDaPagina conferencia={conferencia ?? null} /> : null}
+      </section>
 
       {ausencias?.length ? (
         <section className="mt-6 rounded-xl border border-atencao/50 bg-cartao p-4 text-sm">

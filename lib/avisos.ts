@@ -10,6 +10,7 @@ import {
   quando,
   verbaParada,
 } from "./conexoes.ts";
+import { linhasDasDiferencas, type Diferenca } from "./conferencia-agenda.ts";
 import { janelaDeVendas } from "./urgencia.ts";
 import type { Lancamento } from "./marcos";
 
@@ -21,6 +22,7 @@ export const ROTINAS = {
   meta: "do Meta Ads",
   avisos: "de avisos no Asana",
   google: "da Google Agenda dos closers",
+  paginas: "de conferência das páginas de agendamento dos closers",
 } as const;
 export type NomeRotina = keyof typeof ROTINAS;
 export type Rotina = { nome: string; ultima_execucao: string };
@@ -61,11 +63,23 @@ const O_QUE_FAZER = {
 const VERBA_PARADA =
   "O Meta Ads está sendo lido normalmente, a captação está aberta e o investido não sobe. Confira no Gerenciador de Anúncios se as campanhas estão ativas e se a forma de pagamento da conta está em dia.";
 
+const DETALHE_ROTINA: Record<Exclude<NomeRotina, "avisos">, string> = {
+  berry:
+    "Nenhum lançamento está recebendo ingressos e receita. O agendador fica no banco (Supabase, tarefa berry-3x-ao-dia). Peça ao Claude para conferir.",
+  meta: "Nenhum lançamento está recebendo a verba. Confira em https://claude.ai/code/routines se a rotina “Central Power: verba do Meta Ads” está ligada e se o conector do Meta Ads continua conectado.",
+  google:
+    "A Central não está lendo a Google Agenda dos closers: as SDRs podem ver horários livres que já estão ocupados. O agendador fica no banco (Supabase, tarefa google-15-min). Peça ao Claude para conferir.",
+  paginas:
+    "A conferência diária das agendas com as páginas de agendamento do Google parou. Ela roda no GitHub (aba Actions do repositório central-power, tarefa “Conferir agendas”); o GitHub desliga tarefas agendadas de repositórios sem mudanças há 60 dias. Peça ao Claude para conferir.",
+};
+
 export function avisosParaAsana(dados: {
   lancamentos: (Lancamento & { experts: { nome: string } })[];
   rotinas: Rotina[];
   // Fotos de métricas dos lançamentos ativos (para o aviso de verba parada).
   fotos?: { lancamento_id: string; criado_em: string; verba_investida: number | null }[];
+  // Última conferência de cada closer com a página de agendamento do Google.
+  agendas?: { closer_id: string; nome: string; diferencas: Diferenca[]; erro: string | null }[];
   hoje: string;
   agora: Date;
 }): Aviso[] {
@@ -75,11 +89,28 @@ export function avisosParaAsana(dados: {
     chave: `rotina:${rotina.nome}`,
     lancamento_id: null,
     titulo: `Central Power: ${rotina.texto.charAt(0).toLowerCase()}${rotina.texto.slice(1)}`,
-    detalhe:
-      rotina.nome === "berry"
-        ? "Nenhum lançamento está recebendo ingressos e receita. O agendador fica no banco (Supabase, tarefa berry-3x-ao-dia). Peça ao Claude para conferir."
-        : "Nenhum lançamento está recebendo a verba. Confira em https://claude.ai/code/routines se a rotina “Central Power: verba do Meta Ads” está ligada e se o conector do Meta Ads continua conectado.",
+    detalhe: DETALHE_ROTINA[rotina.nome as Exclude<NomeRotina, "avisos">],
   }));
+
+  // Conferência das agendas com as páginas de agendamento do Google: uma
+  // tarefa por closer com diferença (ou que não deu para ler).
+  for (const c of dados.agendas ?? []) {
+    if (c.erro) {
+      avisos.push({
+        chave: `agenda:${c.closer_id}:erro`,
+        lancamento_id: null,
+        titulo: `Central Power: não consegui abrir a página de agendamento do Google de ${c.nome}`,
+        detalhe: `${c.erro}\n\nConfira se o link cadastrado em Meus horários ainda funciona: ${SITE}/horarios?closer=${c.closer_id}`,
+      });
+    } else if (c.diferencas.length) {
+      avisos.push({
+        chave: `agenda:${c.closer_id}:diferente`,
+        lancamento_id: null,
+        titulo: `Central Power: a agenda de ${c.nome} na Central está diferente da página de agendamento do Google`,
+        detalhe: `${linhasDasDiferencas(c.diferencas).join("\n")}\n\nAcerte os horários em Meus horários (${SITE}/horarios?closer=${c.closer_id}) ou a página do Google, e confira em ${SITE}/agendas.`,
+      });
+    }
+  }
 
   for (const l of dados.lancamentos) {
     if (l.situacao !== "ativo") continue;

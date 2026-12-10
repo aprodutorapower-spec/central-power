@@ -1,4 +1,5 @@
 import { avisosParaAsana, type Aviso, type NomeRotina } from "./avisos";
+import type { Diferenca } from "./conferencia-agenda";
 import { hoje } from "./datas";
 import type { Lancamento } from "./marcos";
 import { criarClienteAdmin } from "./supabase/admin";
@@ -16,7 +17,7 @@ export async function registrarRotina(nome: NomeRotina) {
 // sai, o que é novo entra, e devolve os que ainda não viraram tarefa.
 export async function avisosPendentes(): Promise<Aviso[]> {
   const admin = criarClienteAdmin();
-  const [{ data: lancamentos }, { data: rotinas }, { data: registrados }, { data: fotos }] =
+  const [{ data: lancamentos }, { data: rotinas }, { data: registrados }, { data: fotos }, { data: agendas }] =
     await Promise.all([
       admin.from("lancamentos").select("*, experts(nome)").eq("situacao", "ativo"),
       admin.from("rotinas").select("nome, ultima_execucao"),
@@ -25,6 +26,7 @@ export async function avisosPendentes(): Promise<Aviso[]> {
         .from("fotos_metricas")
         .select("lancamento_id, criado_em, verba_investida, lancamentos!inner(situacao)")
         .eq("lancamentos.situacao", "ativo"),
+      admin.from("conferencias_agenda").select("closer_id, diferencas, erro, perfis!inner(nome, ativo)"),
     ]);
   if (!lancamentos || !rotinas || !registrados || !fotos) throw new Error("Falha ao ler o banco.");
 
@@ -32,6 +34,9 @@ export async function avisosPendentes(): Promise<Aviso[]> {
     lancamentos: lancamentos as (Lancamento & { experts: { nome: string } })[],
     rotinas,
     fotos,
+    agendas: ((agendas ?? []) as unknown as { closer_id: string; diferencas: Diferenca[]; erro: string | null; perfis: { nome: string; ativo: boolean } }[])
+      .filter((a) => a.perfis.ativo !== false)
+      .map((a) => ({ closer_id: a.closer_id, nome: a.perfis.nome, diferencas: a.diferencas, erro: a.erro })),
     hoje: hoje(),
     agora: new Date(),
   });
