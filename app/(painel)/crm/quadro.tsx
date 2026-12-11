@@ -20,9 +20,11 @@ import {
 import type { LeadLido } from "../dados-vendas";
 import {
   historicoDoLead,
+  horariosParaRemarcar,
   marcarPerdido,
   mudarStatus,
   registrarVenda,
+  remarcarPeloCloser,
   salvarFicha,
   type LinhaDoHistorico,
   type Resultado,
@@ -337,6 +339,8 @@ function Ficha({
           </div>
         ) : null}
 
+        {lead.status === "agendado" ? <FormRemarcar lead={lead.id} closer={lead.closer} /> : null}
+
         <section>
           <label className="block">
             <span className={ROTULO}>Mudar status</span>
@@ -396,6 +400,124 @@ function Retorno({ r }: { r: Resultado }) {
       </p>
     );
   return null;
+}
+
+const DIA_BR = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+});
+const HORA_BR = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
+// Remarcar pelo closer (Ricardo, 11/12/2026): escolhe outro horário livre da
+// agenda do closer da call; a call continua com ele e com a mesma SDR.
+function FormRemarcar({ lead, closer }: { lead: string; closer: string }) {
+  const [aberto, setAberto] = useState(false);
+  const [lista, setLista] = useState<string[] | null>(null);
+  const [erroLista, setErroLista] = useState("");
+  const [escolhido, setEscolhido] = useState("");
+  // Deu certo: fecha a lista e deixa só a confirmação.
+  const [r, enviar, enviando] = useActionState(async (anterior: Resultado, f: FormData) => {
+    const resposta = await remarcarPeloCloser(anterior, f);
+    if (resposta.ok) setAberto(false);
+    return resposta;
+  }, VAZIO);
+
+  async function abrir() {
+    setAberto(true);
+    setLista(null);
+    setErroLista("");
+    setEscolhido("");
+    const resposta = await horariosParaRemarcar(lead);
+    if (resposta.erro) setErroLista(resposta.erro);
+    setLista(resposta.horarios ?? []);
+  }
+
+  if (!aberto)
+    return (
+      <section className="space-y-2">
+        <button
+          type="button"
+          onClick={abrir}
+          className="w-full rounded-lg border border-borda py-2 font-semibold hover:border-power"
+        >
+          Remarcar para outro horário
+        </button>
+        <Retorno r={r} />
+      </section>
+    );
+
+  const porDia = new Map<string, string[]>();
+  for (const h of lista ?? []) {
+    const dia = DIA_BR.format(new Date(h));
+    porDia.set(dia, [...(porDia.get(dia) ?? []), h]);
+  }
+
+  return (
+    <section className="rounded-lg border border-borda bg-cartao p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">Remarcar {closer ? `na agenda de ${closer}` : "a call"}</h3>
+        <button type="button" onClick={() => setAberto(false)} className="text-sm text-apagado hover:text-texto">
+          Cancelar
+        </button>
+      </div>
+      <p className="mt-1 text-sm text-apagado">
+        Só aparecem horários livres, com pelo menos 2 horas de antecedência. O evento muda na Google Agenda e o lead
+        recebe o aviso do Google.
+      </p>
+      {lista === null ? (
+        <p className="mt-3 text-sm text-apagado">Carregando os horários livres…</p>
+      ) : erroLista ? (
+        <p className="mt-3 text-sm text-power-claro">{erroLista}</p>
+      ) : porDia.size === 0 ? (
+        <p className="mt-3 text-sm text-apagado">Nenhum horário livre nos próximos 14 dias.</p>
+      ) : (
+        <form action={enviar} className="mt-3 space-y-3">
+          <input type="hidden" name="lead" value={lead} />
+          <input type="hidden" name="inicio" value={escolhido} />
+          <div className="max-h-64 space-y-2 overflow-y-auto">
+            {[...porDia].map(([dia, horas]) => (
+              <div key={dia}>
+                <p className="text-xs capitalize text-apagado">{dia}</p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {horas.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      aria-pressed={escolhido === h}
+                      onClick={() => setEscolhido(h)}
+                      className={`rounded-md border px-2.5 py-1 text-sm tabular-nums ${
+                        escolhido === h ? "border-power bg-power/20" : "border-borda hover:border-power"
+                      }`}
+                    >
+                      {HORA_BR.format(new Date(h))}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <label className="block">
+            <span className={ROTULO}>Motivo (opcional)</span>
+            <input name="motivo" maxLength={300} className={CAMPO} placeholder="Ex.: o lead pediu para mudar" />
+          </label>
+          <button
+            type="submit"
+            disabled={!escolhido || enviando}
+            className="w-full rounded-lg bg-power py-2 font-semibold hover:brightness-125 disabled:opacity-50"
+          >
+            {enviando
+              ? "Remarcando…"
+              : escolhido
+                ? `Remarcar para ${DIA_BR.format(new Date(escolhido))}, ${HORA_BR.format(new Date(escolhido))}`
+                : "Escolha o novo horário"}
+          </button>
+          <Retorno r={r} />
+        </form>
+      )}
+    </section>
+  );
 }
 
 function SalvarStatus({ lead, status }: { lead: string; status: string }) {

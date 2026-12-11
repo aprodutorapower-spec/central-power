@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { refletirCall } from "@/lib/google-sincronia";
+import { DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
+import { hoje, somarDias } from "@/lib/datas";
+import { atualizarAgendas, refletirCall } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro, numeroBR, textoDoEvento } from "@/lib/vendas";
 import { equipeDeVendas } from "../dados-vendas";
@@ -108,4 +110,46 @@ export async function historicoDoLead(lead: string): Promise<LinhaDoHistorico[]>
           : "",
     texto: textoDoEvento(e, nomes),
   }));
+}
+
+// Remarcar pelo closer (Ricardo, 11/12/2026): horários livres da agenda do
+// closer da call nos próximos 14 dias, lidos da mesma fonte da tela da SDR.
+export async function horariosParaRemarcar(lead: string): Promise<{ erro?: string; horarios?: string[] }> {
+  const sessao = await doQuadro();
+  if (!sessao) return { erro: "Sem permissão." };
+  const { data: call } = await sessao.supabase
+    .from("leads")
+    .select("closer_id, inicio, status")
+    .eq("id", lead)
+    .maybeSingle();
+  if (!call?.closer_id || call.status !== "agendado") return { erro: "Essa call não está mais agendada. Recarregue a página." };
+  // Compromisso novo no Google ocupa o horário: lê a agenda antes de mostrar.
+  await atualizarAgendas([call.closer_id], 0.5);
+  const dia = hoje();
+  const { data, error } = await sessao.supabase.rpc("horarios", { p_de: dia, p_ate: somarDias(dia, DIAS_DA_AGENDA) });
+  if (error) return { erro: mensagemDeErro(error) };
+  return {
+    horarios: ((data ?? []) as Horario[])
+      .filter((h) => h.closer_id === call.closer_id && h.situacao === "livre")
+      .map((h) => h.inicio)
+      .sort(),
+  };
+}
+
+export async function remarcarPeloCloser(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await doQuadro();
+  if (!sessao) return { erro: "Sem permissão." };
+  const lead = texto(f, "lead");
+  const inicio = texto(f, "inicio");
+  if (!inicio) return { erro: "Escolha o novo horário." };
+  const { error } = await sessao.supabase.rpc("remarcar_pelo_closer", {
+    p_lead: lead,
+    p_inicio: inicio,
+    p_motivo: texto(f, "motivo"),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  // Muda o horário do evento na Google Agenda (o lead convidado recebe o aviso).
+  await refletirCall(lead);
+  revalidatePath("/prospeccao", "layout");
+  return pronto("Call remarcada. A agenda do Google já foi atualizada.");
 }
