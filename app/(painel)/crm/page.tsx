@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { hoje } from "@/lib/datas";
+import { diasDaSemana, segundaDa } from "@/lib/calendario-crm";
+import { hoje, somarDias } from "@/lib/datas";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando, linkDoWhatsapp, statusEfetivo } from "@/lib/vendas";
 import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../dados-vendas";
+import { Calendario } from "./calendario";
 import { Quadro, type CondicaoDaVenda, type OfertaDaVenda } from "./quadro";
 
 // Venda fechada e Perdido mostram só o que mudou nos últimos dias, para o
@@ -16,14 +18,21 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
   const admin = perfil.papel === "admin";
   const params = await searchParams;
   const filtro = admin && typeof params.closer === "string" ? params.closer : "";
+  // Visão de calendário (Ricardo, 11/12/2026): a semana escolhida, de segunda a domingo.
+  const calendario = params.ver === "calendario";
+  const dia = hoje();
+  const segunda = segundaDa(typeof params.semana === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.semana) ? params.semana : dia);
+  const dias = diasDaSemana(segunda);
 
   const desde = diasAtras(DIAS_FECHADOS);
   let consulta = supabase
     .from("leads")
     .select(CAMPOS_LEAD)
-    .or(`status.in.(agendado,realizada,contrato,noshow,remarcar),atualizado_em.gte."${desde}"`)
     .not("status", "in", "(aceitou,desistiu)")
     .order("inicio", { ascending: true });
+  consulta = calendario
+    ? consulta.gte("inicio", `${segunda}T00:00:00-03:00`).lt("inicio", `${somarDias(segunda, 7)}T00:00:00-03:00`)
+    : consulta.or(`status.in.(agendado,realizada,contrato,noshow,remarcar),atualizado_em.gte."${desde}"`);
   if (filtro) consulta = consulta.eq("closer_id", filtro);
   else if (!admin) consulta = consulta.eq("closer_id", perfil.id);
 
@@ -68,6 +77,18 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
       .sort((a, b) => a.ordem - b.ordem),
   }));
   const closers = pessoas.filter((p) => p.papel === "closer");
+  // Endereço do CRM mantendo o filtro de closer e a visão.
+  const link = (mudar: { ver?: string; semana?: string; closer?: string }) => {
+    const q = new URLSearchParams();
+    const closer = mudar.closer ?? filtro;
+    const ver = mudar.ver ?? (calendario ? "calendario" : "");
+    if (closer) q.set("closer", closer);
+    if (ver) q.set("ver", ver);
+    const semana = mudar.semana ?? segunda;
+    if (ver && semana !== segundaDa(dia)) q.set("semana", semana);
+    const texto = q.toString();
+    return texto ? `/crm?${texto}` : "/crm";
+  };
 
   return (
     <div>
@@ -75,30 +96,66 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
         <h1 className="text-2xl font-semibold">{admin ? "CRM dos closers" : "Meu CRM"}</h1>
         {admin && closers.length ? (
           <nav className="flex flex-wrap gap-2 text-sm">
-            <Filtro href="/crm" ativo={!filtro}>
-              Todas
+            <Filtro href={link({ closer: "" })} ativo={!filtro}>
+              Todos
             </Filtro>
             {closers.map((c) => (
-              <Filtro key={c.id} href={`/crm?closer=${c.id}`} ativo={filtro === c.id}>
+              <Filtro key={c.id} href={link({ closer: c.id })} ativo={filtro === c.id}>
                 {c.nome}
               </Filtro>
             ))}
           </nav>
         ) : null}
       </div>
-      <p className="mt-1 text-sm text-apagado">
-        Toque no card para abrir a ficha e mudar o status. No computador, dá para arrastar o card
-        de uma coluna para outra. Venda fechada e Perdido mostram os últimos {DIAS_FECHADOS} dias.
+      <nav aria-label="Visão" className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <Filtro href={link({ ver: "" })} ativo={!calendario}>
+          Quadro
+        </Filtro>
+        <Filtro href={link({ ver: "calendario" })} ativo={calendario}>
+          Calendário
+        </Filtro>
+        {calendario ? (
+          <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <Link href={link({ semana: somarDias(segunda, -7) })} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+              ← Semana anterior
+            </Link>
+            {segunda !== segundaDa(dia) ? (
+              <Link href={link({ semana: segundaDa(dia) })} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+                Esta semana
+              </Link>
+            ) : null}
+            <Link href={link({ semana: somarDias(segunda, 7) })} className="rounded-lg border border-borda px-3 py-1 hover:border-power">
+              Próxima semana →
+            </Link>
+          </span>
+        ) : null}
+      </nav>
+      <p className="mt-2 text-sm text-apagado">
+        {calendario
+          ? `Semana de ${dias[0].slice(8)}/${dias[0].slice(5, 7)} a ${dias[6].slice(8)}/${dias[6].slice(5, 7)}, horário de Brasília. Clique na call para abrir a ficha.`
+          : `Toque no card para abrir a ficha e mudar o status. No computador, dá para arrastar o card de uma coluna para outra. Venda fechada e Perdido mostram os últimos ${DIAS_FECHADOS} dias.`}
       </p>
 
-      <Quadro
-        leads={leads}
-        ofertas={ofertasDaVenda}
-        pedidos={pedidos ?? []}
-        motivos={motivos ?? []}
-        hoje={hoje()}
-        mostrarCloser={admin && !filtro}
-      />
+      {calendario ? (
+        <Calendario
+          leads={leads}
+          dias={dias}
+          hoje={dia}
+          ofertas={ofertasDaVenda}
+          pedidos={pedidos ?? []}
+          motivos={motivos ?? []}
+          mostrarCloser={admin && !filtro}
+        />
+      ) : (
+        <Quadro
+          leads={leads}
+          ofertas={ofertasDaVenda}
+          pedidos={pedidos ?? []}
+          motivos={motivos ?? []}
+          hoje={dia}
+          mostrarCloser={admin && !filtro}
+        />
+      )}
 
       {admin ? (
         <section className="mx-auto mt-10 max-w-3xl">

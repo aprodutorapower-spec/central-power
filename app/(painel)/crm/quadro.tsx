@@ -45,7 +45,7 @@ export type CondicaoDaVenda = {
   ordem: number;
 };
 export type OfertaDaVenda = { id: string; nome: string; condicoes: CondicaoDaVenda[] };
-type Pedido = {
+export type Pedido = {
   id: string;
   oferta_id: string;
   closer_id: string;
@@ -54,8 +54,8 @@ type Pedido = {
   valor_parcela: number;
   meio: string;
 };
-type Motivo = { id: string; texto: string; sem_call: boolean };
-type LeadDoQuadro = LeadLido & { efetivo: StatusLead; quando: string; sdr: string; closer: string };
+export type Motivo = { id: string; texto: string; sem_call: boolean };
+export type LeadDoQuadro = LeadLido & { efetivo: StatusLead; quando: string; sdr: string; closer: string };
 
 // O que a SDR já marcou na preparação da call.
 function resumoPreparo(l: LeadLido) {
@@ -196,7 +196,7 @@ export function Quadro({ leads, ofertas, pedidos, motivos, hoje, mostrarCloser }
   );
 }
 
-function Ficha({
+export function Ficha({
   lead,
   statusInicial,
   ofertas,
