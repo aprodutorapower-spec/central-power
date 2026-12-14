@@ -9,6 +9,7 @@ import {
   excluirLancamento,
   testarContaMeta,
 } from "./lancamentos/actions";
+import { VISAO_LANCAMENTOS } from "@/lib/papeis";
 
 // Pequenas peças que precisam do navegador: menu, voltar, copiar e painel lateral.
 
@@ -18,20 +19,27 @@ type ItemMenu = {
   curto?: string;
   icone: keyof typeof ICONES;
   // Itens seguidos com o mesmo grupo viram uma pasta no menu.
-  grupo?: { rotulo: string; icone: keyof typeof ICONES };
+  grupo?: { rotulo: string; icone: keyof typeof ICONES; recolhida?: boolean };
 };
 
 // Uma entrada do menu: um item solto ou uma pasta com vários.
 type Entrada =
   | { tipo: "item"; item: ItemMenu }
-  | { tipo: "pasta"; rotulo: string; icone: keyof typeof ICONES; itens: ItemMenu[] };
+  | { tipo: "pasta"; rotulo: string; icone: keyof typeof ICONES; itens: ItemMenu[]; recolhida?: boolean };
 
 function entradas(itens: ItemMenu[]): Entrada[] {
   const lista: Entrada[] = [];
   for (const item of itens) {
     const ultima = lista[lista.length - 1];
     if (item.grupo && ultima?.tipo === "pasta" && ultima.rotulo === item.grupo.rotulo) ultima.itens.push(item);
-    else if (item.grupo) lista.push({ tipo: "pasta", rotulo: item.grupo.rotulo, icone: item.grupo.icone, itens: [item] });
+    else if (item.grupo)
+      lista.push({
+        tipo: "pasta",
+        rotulo: item.grupo.rotulo,
+        icone: item.grupo.icone,
+        itens: [item],
+        recolhida: item.grupo.recolhida,
+      });
     else lista.push({ tipo: "item", item });
   }
   return lista;
@@ -60,13 +68,39 @@ const ICONES = {
 
 // Marca o item mais específico que bate com a página atual.
 function itemAtual(itens: ItemMenu[], pagina: string) {
-  // A página de um estrategista é o segundo nível da visão geral.
-  const caminho = pagina.replace(/^\/estrategistas\/.+/, "/");
+  // A página de um estrategista é o segundo nível da visão geral; a página de
+  // um lançamento também fica debaixo dela.
+  const visao = itens.some((i) => i.href === VISAO_LANCAMENTOS) ? VISAO_LANCAMENTOS : "/";
+  const caminho = pagina.replace(/^\/(estrategistas|lancamentos)\/.+/, visao);
   return itens
     .filter((item) =>
       item.href === "/" ? caminho === "/" : caminho.startsWith(item.href),
     )
     .sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+// Pasta que fica fechada até alguém abrir (Lançamentos, Ricardo 14/12/2026:
+// "minimizado numa guia só, lá no final"). Abre sozinha se a página atual é dela.
+function PastaRecolhida({ rotulo, aberta, children }: { rotulo: string; aberta: boolean; children: React.ReactNode }) {
+  // null = segue a página atual; depois de um clique, vale o que a pessoa escolheu.
+  const [escolha, setAberto] = useState<boolean | null>(null);
+  const aberto = escolha ?? aberta;
+  return (
+    <div className="mt-4 flex flex-col gap-0.5">
+      <button
+        type="button"
+        onClick={() => setAberto(!aberto)}
+        aria-expanded={aberto}
+        className="toque-livre flex items-center justify-between px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-apagado/70 hover:text-texto"
+      >
+        {rotulo}
+        <span aria-hidden className={`transition-transform ${aberto ? "rotate-90" : ""}`}>
+          ›
+        </span>
+      </button>
+      {aberto ? children : null}
+    </div>
+  );
 }
 
 // Menu lateral (Ricardo, 08/12/2026: "ao invés de menu superior, deixe menu
@@ -97,10 +131,16 @@ export function MenuLateral({ itens }: { itens: ItemMenu[] }) {
         e.tipo === "item" ? (
           link(e.item)
         ) : (
-          <div key={e.rotulo} className="mt-4 flex flex-col gap-0.5 first:mt-0">
-            <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-apagado/70">{e.rotulo}</p>
-            {e.itens.map(link)}
-          </div>
+          e.recolhida ? (
+            <PastaRecolhida key={e.rotulo} rotulo={e.rotulo} aberta={atual ? e.itens.includes(atual) : false}>
+              {e.itens.map(link)}
+            </PastaRecolhida>
+          ) : (
+            <div key={e.rotulo} className="mt-4 flex flex-col gap-0.5 first:mt-0">
+              <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-apagado/70">{e.rotulo}</p>
+              {e.itens.map(link)}
+            </div>
+          )
         ),
       )}
     </nav>

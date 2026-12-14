@@ -662,6 +662,15 @@ function FormVenda({
         <input type="checkbox" name="referido" value="sim" className="h-5 w-5 accent-power" />
         Lead referido (indicado por cliente)
       </label>
+      <p className="pt-1 text-sm font-semibold">Para o estrategista da entrega</p>
+      <label className="block">
+        <span className={ROTULO}>Objetivo do expert</span>
+        <textarea name="objetivo" rows={2} maxLength={2000} className={CAMPO} />
+      </label>
+      <label className="block">
+        <span className={ROTULO}>Contexto para a entrega (nicho, o que foi prometido, pontos de atenção)</span>
+        <textarea name="contexto" rows={3} maxLength={4000} className={CAMPO} />
+      </label>
       <button
         disabled={enviando || !escolhida}
         className="w-full rounded-lg bg-power py-2 font-semibold hover:brightness-125 disabled:opacity-50"

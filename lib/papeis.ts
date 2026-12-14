@@ -18,3 +18,7 @@ export const NOME_DO_PAPEL: Record<Papel, string> = {
 export function veLancamentos(papel: Papel | undefined) {
   return papel === "admin" || papel === "estrategista";
 }
+
+// Visão geral dos lançamentos do admin. Desde 14/12/2026 o "/" do admin é o
+// painel de vendas e os lançamentos ficam numa pasta recolhida no fim do menu.
+export const VISAO_LANCAMENTOS = "/lancamentos/visao-geral";

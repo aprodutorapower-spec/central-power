@@ -233,6 +233,8 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
       return `Remanejada de ${nome(d.de_closer_id)} para ${nome(d.closer_id)} (closer ausente)`;
     case "devolvida":
       return `Devolvida para a SDR remarcar: ${nome(d.de_closer_id)} ausente`;
+    case "lancou":
+      return `Lead lançado direto no CRM (${nomeDoStatus(e.para_status)}), call com ${nome(d.closer_id)} em ${quando(d.inicio)}`;
     case "venda":
       return `Venda fechada: ${reais(Number(d.total))}`;
     case "perdido":
@@ -294,6 +296,9 @@ const ERROS: Record<string, string> = {
   PASSO_INVALIDO: "Esse passo não existe mais. Recarregue a página.",
   COMO: "Diga como foi a tentativa de contato.",
   APOIO_TITULAR: "O apoio precisa ser outro estrategista, não o titular.",
+  CLOSER_INVALIDO: "Escolha o closer que fez a call.",
+  CALL_FUTURA: "Essa call ainda não aconteceu. Call futura é marcada pelo Agendar call, para entrar na agenda do closer.",
+  VENDA_DATA: "Confira o dia da venda (não pode ser depois de hoje).",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {

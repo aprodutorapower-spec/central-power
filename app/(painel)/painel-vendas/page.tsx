@@ -1,3 +1,5 @@
+import { FaixaDeAvisos } from "../clientes/avisos";
+import { avisosNaoLidos } from "../clientes/dados";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hoje, formatarData } from "@/lib/datas";
@@ -124,8 +126,11 @@ export default async function PainelDeVendasPage({ searchParams }: { searchParam
     })
     .join(", ");
 
+  // Avisos de parceria (venda sem estrategista etc.): o admin começa por aqui.
+  const avisos = await avisosNaoLidos(supabase, perfil.id);
   return (
     <div>
+      <FaixaDeAvisos avisos={avisos} />
       <h1 className="text-2xl font-semibold">Painel de vendas</h1>
       <p className="mt-1 text-sm text-apagado">
         As calls de hoje e o funil das parcerias: quanto as sellers prospectaram, quantas calls viraram venda e onde cada lead

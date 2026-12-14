@@ -93,7 +93,12 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{admin ? "CRM dos closers" : "Meu CRM"}</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{admin ? "CRM dos closers" : "Meu CRM"}</h1>
+          <Link href="/novo-lead" className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+            + Novo lead
+          </Link>
+        </div>
         {admin && closers.length ? (
           <nav className="flex flex-wrap gap-2 text-sm">
             <Filtro href={link({ closer: "" })} ativo={!filtro}>

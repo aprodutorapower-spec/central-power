@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { NOME_DO_PAPEL, type Papel } from "@/lib/papeis";
+import { NOME_DO_PAPEL, VISAO_LANCAMENTOS, type Papel } from "@/lib/papeis";
 import { obterSessao } from "@/lib/sessao";
 import { supabaseConfigurado } from "@/lib/supabase/server";
 import { AvisoConfiguracao } from "../aviso-configuracao";
@@ -14,10 +14,9 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
   const { logado, perfil } = await obterSessao();
   if (!logado) redirect("/login");
 
-  const admin = perfil?.papel === "admin";
   const menu = menuDoPapel(perfil?.papel);
 
-  const subtitulo = admin || perfil?.papel === "estrategista" ? "Controle de Lançamentos" : "Parcerias";
+  const subtitulo = perfil?.papel === "estrategista" ? "Parcerias e lançamentos" : "Parcerias";
   const conta = (
     <Link href="/conta" className="block min-w-0 truncate text-sm text-apagado hover:text-texto">
       {perfil?.nome ?? "Minha conta"}
@@ -87,7 +86,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/">) {
 }
 
 // Pastas do menu do admin (Ricardo, 06/12/2026, no molde da Central Comercial do PMM).
-const LANCAMENTOS = { rotulo: "Lançamentos", icone: "lancamentos" as const };
+const LANCAMENTOS = { rotulo: "Lançamentos", icone: "lancamentos" as const, recolhida: true };
 const VENDAS = { rotulo: "Vendas", icone: "crm" as const };
 const GESTAO = { rotulo: "Gestão", icone: "relatorios" as const };
 
@@ -95,29 +94,32 @@ const GESTAO = { rotulo: "Gestão", icone: "relatorios" as const };
 function menuDoPapel(papel: Papel | undefined) {
   switch (papel) {
     case "admin":
+      // Ricardo, 14/12/2026: Vendas e Gestão em cima; Lançamentos (legado) numa
+      // pasta recolhida no fim. Clientes de parceria foi para Gestão.
       return [
-        { href: "/", rotulo: "Visão geral", curto: "Início", icone: "inicio" as const, grupo: LANCAMENTOS },
-        { href: "/experts", rotulo: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },
-        { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const, grupo: LANCAMENTOS },
-        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const, grupo: LANCAMENTOS },
-        { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const },
         { href: "/painel-vendas", rotulo: "Painel de vendas", curto: "Painel", icone: "relatorios" as const, grupo: VENDAS },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
+        { href: "/novo-lead", rotulo: "Novo lead", curto: "Novo", icone: "calls" as const, grupo: VENDAS },
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
         { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const, grupo: VENDAS },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
         { href: "/links", rotulo: "Links de venda", curto: "Links", icone: "links" as const, grupo: VENDAS },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
+        { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const, grupo: GESTAO },
         { href: "/acompanhamento", rotulo: "Acompanhamento da entrega", curto: "Entrega", icone: "modelos" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
         { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const, grupo: GESTAO },
+        { href: VISAO_LANCAMENTOS, rotulo: "Visão geral", curto: "Visão", icone: "inicio" as const, grupo: LANCAMENTOS },
+        { href: "/experts", rotulo: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },
+        { href: "/estrategistas", rotulo: "Estrategistas", curto: "Estrateg.", icone: "pessoas" as const, grupo: LANCAMENTOS },
+        { href: "/modelos", rotulo: "Modelos de checkpoint", curto: "Modelos", icone: "modelos" as const, grupo: LANCAMENTOS },
       ];
     case "estrategista":
       return [
-        { href: "/", rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const },
-        { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const },
         { href: "/clientes", rotulo: "Meus clientes de parceria", curto: "Clientes", icone: "clientes" as const },
+        { href: VISAO_LANCAMENTOS, rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const, grupo: LANCAMENTOS },
+        { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },
       ];
     case "sdr":
       return [

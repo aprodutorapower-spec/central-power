@@ -49,8 +49,16 @@ export async function registrarVenda(_anterior: Resultado, f: FormData): Promise
     p_referido: f.get("referido") === "sim",
   });
   if (error) return { erro: mensagemDeErro(error) };
+  // O que o closer contou vai para a ficha do cliente de parceria (criada pelo gatilho).
+  if (texto(f, "objetivo") || texto(f, "contexto")) {
+    await sessao.supabase.rpc("notas_da_venda", {
+      p_lead: texto(f, "lead"),
+      p_objetivo: texto(f, "objetivo"),
+      p_contexto: texto(f, "contexto"),
+    });
+  }
   await refletirCall(texto(f, "lead"));
-  return pronto("Venda registrada.");
+  return pronto("Venda registrada. O cliente já entrou em Clientes de parceria.");
 }
 
 export async function marcarPerdido(_anterior: Resultado, f: FormData): Promise<Resultado> {

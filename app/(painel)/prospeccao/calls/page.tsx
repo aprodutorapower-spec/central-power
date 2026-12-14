@@ -95,9 +95,14 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
     <div className="mx-auto max-w-3xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Minhas calls</h1>
-        <Link href="/prospeccao/agendar" className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125">
-          Agendar call
-        </Link>
+        <span className="flex flex-wrap gap-2">
+          <Link href="/novo-lead" className="rounded-lg border border-borda px-4 py-2 hover:border-power">
+            + Novo lead
+          </Link>
+          <Link href="/prospeccao/agendar" className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125">
+            Agendar call
+          </Link>
+        </span>
       </div>
       {typeof ok === "string" && AVISOS[ok] ? (
         <p className="mt-4 rounded-lg border border-ok/40 bg-cartao px-3 py-2 text-sm text-ok" role="status">
