@@ -149,6 +149,9 @@ export function acaoDoGoogle(call: CallParaGoogle, ev: EventoDoGoogle, agora: Da
       return { tipo: "realizada" };
     return null;
   }
+  // "#" escrito depois de a call ter virado Realizada sozinha (14/12/2026: o
+  // closer marcava mais de 2 horas depois e a Central ignorava).
+  if (call.status === "realizada" && maisNovo && codigo === "nao_compareceu") return { tipo: "nao_compareceu" };
   if (call.status === "noshow" && maisNovo && codigo !== "nao_compareceu") return { tipo: "voltou" };
   return null;
 }

@@ -6,9 +6,9 @@ import { googleConfigurado } from "@/lib/google";
 import { lidaHa } from "@/lib/google-regras";
 import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
-import { formatarQuando } from "@/lib/vendas";
+import { formatarQuando, NOME_STATUS, STATUS_NA_AGENDA, type StatusLead } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
-import { Bloqueios, EditorDeHorarios } from "./editor";
+import { Bloqueios, EditorDeHorarios, LiberarNoDia } from "./editor";
 import { ConexaoGoogle, type EstadoGoogle } from "./google";
 import { PaginaDeAgendamento } from "./pagina";
 import { ConferenciaDaPagina } from "../agendas/conferencia";
@@ -68,8 +68,15 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         : "conectada";
   const agora = new Date(diasAtras(0));
 
-  const [{ data: config }, { data: faixas }, { data: bloqueios }, { data: ausencias }, { data: calls }, { data: conferencia }] =
-    await Promise.all([
+  const [
+    { data: config },
+    { data: faixas },
+    { data: bloqueios },
+    { data: ausencias },
+    { data: calls },
+    { data: conferencia },
+    { data: liberacoes },
+  ] = await Promise.all([
       supabase
         .from("agenda_closer")
         .select("duracao_min, intervalo_min, pagina_agendamento")
@@ -90,9 +97,9 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         .order("de"),
       supabase
         .from("leads")
-        .select("id, nome, inicio, meet_link")
+        .select("id, nome, inicio, meet_link, status")
         .eq("closer_id", alvo.id)
-        .eq("status", "agendado")
+        .in("status", STATUS_NA_AGENDA)
         .gte("inicio", `${dia}T00:00:00-03:00`)
         .lte("inicio", fimDaSemana)
         .order("inicio"),
@@ -101,6 +108,12 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         .select("conferido_em, horarios_pagina, diferencas, erro")
         .eq("closer_id", alvo.id)
         .maybeSingle(),
+      supabase
+        .from("liberacoes")
+        .select("id, inicio, fim")
+        .eq("closer_id", alvo.id)
+        .gte("fim", diasAtras(0))
+        .order("inicio"),
     ]);
 
   const iniciais: Faixa[] = (faixas ?? []).map((f) => ({
@@ -162,6 +175,15 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
         intervalo={config?.intervalo_min ?? INTERVALO_PADRAO}
       />
 
+      <LiberarNoDia
+        closer={alvo.id}
+        hoje={dia}
+        lista={(liberacoes ?? []).map((b) => ({
+          id: b.id,
+          texto: `${formatarQuando(b.inicio)} até ${formatarQuando(b.fim).split(", ")[1]}`,
+        }))}
+      />
+
       <Bloqueios
         closer={alvo.id}
         hoje={dia}
@@ -198,7 +220,7 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
       ) : null}
 
       <section className="mt-10">
-        <h2 className="font-semibold">Calls marcadas nos próximos 7 dias</h2>
+        <h2 className="font-semibold">Calls de hoje e dos próximos 7 dias</h2>
         {calls?.length ? (
           <ul className="mt-2 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
             {calls.map((c) => (
@@ -214,7 +236,10 @@ export default async function HorariosPage({ searchParams }: PageProps<"/horario
                     </>
                   ) : null}
                 </span>
-                <span className="text-apagado">{formatarQuando(c.inicio)}</span>
+                <span className="text-apagado">
+                  {formatarQuando(c.inicio)}
+                  {c.status !== "agendado" ? ` · ${NOME_STATUS[c.status as StatusLead]}` : ""}
+                </span>
               </li>
             ))}
           </ul>

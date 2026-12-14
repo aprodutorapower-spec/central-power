@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { refletirCall } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { instanteDeBrasilia, mensagemDeErro, numeroBR } from "@/lib/vendas";
 
@@ -9,7 +10,7 @@ export type Resultado = { erro?: string; ok?: string; venda?: boolean };
 const texto = (f: FormData, campo: string) => String(f.get(campo) ?? "").trim();
 const inteiro = (v: string) => (v === "" ? null : Number.parseInt(v, 10));
 
-// Lead lançado de uma vez (call feita, contrato ou venda). Quem confere tudo é o
+// Lead lançado de uma vez (call marcada antes da Central, call feita, contrato ou venda). Quem confere tudo é o
 // banco (lancar_lead): a SDR só lança no próprio nome, o closer também.
 export async function lancarLead(_anterior: Resultado, f: FormData): Promise<Resultado> {
   const { supabase, perfil } = await obterSessao();
@@ -22,7 +23,8 @@ export async function lancarLead(_anterior: Resultado, f: FormData): Promise<Res
   const escolha = texto(f, "condicao");
   const outra = venda && escolha === "outra";
 
-  const { error } = await supabase.rpc("lancar_lead", {
+  const criarEvento = status === "agendado" && f.get("criar_evento") === "sim";
+  const { data: lead, error } = await supabase.rpc("lancar_lead", {
     p_nome: texto(f, "nome"),
     p_whatsapp: texto(f, "whatsapp"),
     p_instagram: texto(f, "instagram"),
@@ -48,8 +50,11 @@ export async function lancarLead(_anterior: Resultado, f: FormData): Promise<Res
     p_dia_venda: venda ? texto(f, "dia_venda") || null : null,
     p_objetivo: venda ? texto(f, "objetivo") : null,
     p_contexto: venda ? texto(f, "contexto") : null,
+    p_criar_evento: criarEvento,
   });
   if (error) return { erro: mensagemDeErro(error) };
+  // Call que ainda não estava no Google: cria o evento com Meet na agenda do closer.
+  if (criarEvento && typeof lead === "string") await refletirCall(lead);
   revalidatePath("/crm");
   revalidatePath("/prospeccao", "layout");
   revalidatePath("/clientes", "layout");
@@ -59,5 +64,11 @@ export async function lancarLead(_anterior: Resultado, f: FormData): Promise<Res
         ok: "Venda registrada. O cliente já entrou em Clientes de parceria, com as entregas e a linha do tempo contadas do dia da venda, e o estrategista foi avisado.",
         venda: true,
       }
-    : { ok: "Lead lançado. Ele já aparece no CRM do closer." };
+    : status === "agendado"
+      ? {
+          ok: criarEvento
+            ? "Call lançada. Ela já aparece no CRM do closer e o evento com Meet foi criado na agenda do Google dele."
+            : "Call lançada. Ela já aparece no CRM do closer; a agenda do Google dele não foi mexida.",
+        }
+      : { ok: "Lead lançado. Ele já aparece no CRM do closer." };
 }

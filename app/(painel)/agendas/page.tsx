@@ -6,7 +6,7 @@ import { googleConfigurado } from "@/lib/google";
 import { lidaHa } from "@/lib/google-regras";
 import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
-import { formatarQuando } from "@/lib/vendas";
+import { formatarQuando, NOME_STATUS, STATUS_NA_AGENDA, type StatusLead } from "@/lib/vendas";
 import { diasAtras, equipeDeVendas } from "../dados-vendas";
 import { ConferenciaDaPagina, type Conferencia } from "./conferencia";
 import { ApagarAusencia, NovaAusencia, Remanejar } from "./pecas";
@@ -38,8 +38,10 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
     supabase.rpc("horarios", { p_de: inicio, p_ate: fim }),
     supabase
       .from("leads")
-      .select("id, nome, closer_id, inicio")
-      .eq("status", "agendado")
+      .select("id, nome, closer_id, inicio, status")
+      // As que já aconteceram continuam na agenda (Haron, 14/12/2026: "as calls
+      // estão sumindo da agenda, as que já foram feitas").
+      .in("status", STATUS_NA_AGENDA)
       .gte("inicio", `${inicio}T00:00:00-03:00`)
       .lte("inicio", `${fim}T23:59:59-03:00`)
       .order("inicio"),
@@ -252,6 +254,9 @@ export default async function AgendasPage({ searchParams }: PageProps<"/agendas"
                                   >
                                     {horaDe(h.inicio)}
                                     {call ? ` · ${call.nome.split(" ")[0]}` : ""}
+                                    {call && call.status !== "agendado"
+                                      ? ` (${NOME_STATUS[call.status as StatusLead].toLowerCase()})`
+                                      : ""}
                                     {!call && h.situacao === "reservado" ? ` · reservado (${h.reservado_por})` : ""}
                                     {!call && h.situacao === "ocupado" ? " · bloqueado" : ""}
                                     {h.situacao === "ausente" ? " · ausente" : ""}

@@ -29,6 +29,10 @@ export const FOLLOWUPS = ["1 semana", "2 semanas", "1 mês", "2 meses", "não re
 export const ENTRADA_COMO = ["PIX", "Boleto", "Cartão (até 12x)"] as const;
 
 
+// Calls que aparecem nas agendas (Agendas, Meus horários): as marcadas e as que
+// já aconteceram. Remarcar, perdido e desistiu saem da agenda.
+export const STATUS_NA_AGENDA = ["agendado", "realizada", "contrato", "venda", "noshow"];
+
 export const nomeDaOrigem = (id: string) => ORIGENS.find(([o]) => o === id)?.[1] ?? id;
 
 export type StatusGravado =
@@ -297,7 +301,9 @@ const ERROS: Record<string, string> = {
   COMO: "Diga como foi a tentativa de contato.",
   APOIO_TITULAR: "O apoio precisa ser outro estrategista, não o titular.",
   CLOSER_INVALIDO: "Escolha o closer que fez a call.",
-  CALL_FUTURA: "Essa call ainda não aconteceu. Call futura é marcada pelo Agendar call, para entrar na agenda do closer.",
+  CALL_FUTURA: "Esse horário ainda não chegou. Escolha a situação \"Call marcada, ainda vai acontecer\".",
+  CALL_PASSADA: "Esse horário já passou. Escolha \"Call feita\", \"Contrato enviado\" ou \"Venda fechada\".",
+  LIBERACAO: "Essa liberação não existe mais. Recarregue a página.",
   VENDA_DATA: "Confira o dia da venda (não pode ser depois de hoje).",
 };
 

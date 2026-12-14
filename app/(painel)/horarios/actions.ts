@@ -121,3 +121,34 @@ export async function salvarPagina(closer: string, link: string): Promise<Result
   if (error) return { erro: mensagemDeErro(error) };
   return pronto(limpo ? "Link salvo. A próxima conferência já usa esta página." : "Link tirado. Esta agenda não será mais conferida.");
 }
+
+// Horário extra num dia só (pedido do time em 14/12/2026: as faixas da semana
+// valem para sempre e às vezes o closer quer abrir só um dia). Entra na grade
+// que a SDR vê; não cria nada no Google.
+export async function liberarNoDia(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await daAgenda();
+  if (!sessao) return { erro: "Sem permissão." };
+  const dia = texto(f, "dia");
+  const de = texto(f, "de");
+  const ate = texto(f, "ate");
+  if (!dia || !de || !ate) return { erro: "Informe o dia e o horário." };
+  const { error } = await sessao.supabase.rpc("liberar_horario", {
+    p_closer: texto(f, "closer"),
+    p_inicio: instanteDeBrasilia(dia, de),
+    p_fim: instanteDeBrasilia(dia, ate),
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/horarios-livres");
+  revalidatePath("/prospeccao/agendar");
+  return pronto("Horário liberado só nesse dia. As SDRs já veem.");
+}
+
+export async function tirarLiberacao(id: string): Promise<Resultado> {
+  const sessao = await daAgenda();
+  if (!sessao) return { erro: "Sem permissão." };
+  const { error } = await sessao.supabase.rpc("apagar_liberacao", { p_liberacao: id });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/horarios-livres");
+  revalidatePath("/prospeccao/agendar");
+  return pronto("Liberação tirada.");
+}

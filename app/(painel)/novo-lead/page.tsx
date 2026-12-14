@@ -39,7 +39,7 @@ export default async function NovoLeadPage() {
       </Link>
       <h1 className="mt-2 text-2xl font-semibold">Novo lead</h1>
       <p className="mt-1 text-sm text-apagado">
-        Para lead que não passou pelo Agendar call: call marcada por fora, venda fechada no WhatsApp etc. Preencha tudo
+        Para lead que não passou pelo Agendar call: call marcada antes da Central ou por fora, venda fechada no WhatsApp etc. Preencha tudo
         o que souber. Se for venda, o cliente já entra em Clientes de parceria com as entregas e a linha do tempo, e o
         estrategista é avisado.
       </p>

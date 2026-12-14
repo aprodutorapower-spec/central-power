@@ -11,7 +11,7 @@ import {
   type Faixa,
 } from "@/lib/agenda-closers";
 import { somarDias } from "@/lib/datas";
-import { bloquear, desbloquear, salvarHorarios, type Resultado } from "./actions";
+import { bloquear, desbloquear, liberarNoDia, salvarHorarios, tirarLiberacao, type Resultado } from "./actions";
 
 const VAZIO: Resultado = {};
 const CAMPO =
@@ -245,6 +245,64 @@ export function Bloqueios({
                 className="text-apagado hover:text-power-claro disabled:opacity-50"
               >
                 Desbloquear
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="mt-2">
+        <Retorno r={rTirar} />
+      </div>
+    </section>
+  );
+}
+
+// Horário extra num dia só: as faixas acima valem toda semana; isto vale só no
+// dia escolhido (pedido do time, 14/12/2026).
+export function LiberarNoDia({
+  closer,
+  hoje,
+  lista,
+}: {
+  closer: string;
+  hoje: string;
+  lista: { id: string; texto: string }[];
+}) {
+  const [r, acao, enviando] = useActionState(liberarNoDia, VAZIO);
+  const [rTirar, setRTirar] = useState<Resultado>(VAZIO);
+  const [tirando, tirar] = useTransition();
+
+  return (
+    <section className="mt-10">
+      <h2 className="font-semibold">Liberar horário só num dia</h2>
+      <p className="text-sm text-apagado">
+        Para abrir um horário extra só naquele dia, sem mexer nos horários da semana acima. As calls se encaixam nesse
+        período pela duração e pelo intervalo de sempre.
+      </p>
+      <form action={acao} className="mt-3 grid gap-2 rounded-xl border border-borda bg-cartao p-4 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
+        <input type="hidden" name="closer" value={closer} />
+        <input name="dia" type="date" required min={hoje} defaultValue={somarDias(hoje, 1)} aria-label="Dia" className={CAMPO} />
+        <input name="de" type="time" required defaultValue="18:00" aria-label="Das" className={CAMPO} />
+        <input name="ate" type="time" required defaultValue="20:00" aria-label="Até" className={CAMPO} />
+        <button disabled={enviando} className="rounded-lg bg-power px-4 py-2 text-sm font-semibold disabled:opacity-50">
+          Liberar
+        </button>
+        <div className="sm:col-span-4">
+          <Retorno r={r} />
+        </div>
+      </form>
+      {lista.length ? (
+        <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+          {lista.map((b) => (
+            <li key={b.id} className="flex items-center justify-between gap-4 p-3">
+              <span className="text-ok">{b.texto}</span>
+              <button
+                type="button"
+                disabled={tirando}
+                onClick={() => tirar(async () => setRTirar(await tirarLiberacao(b.id)))}
+                className="text-apagado hover:text-power-claro disabled:opacity-50"
+              >
+                Tirar
               </button>
             </li>
           ))}

@@ -103,6 +103,19 @@ test("# no título mais novo que o CRM: não compareceu", () => {
   );
 });
 
+test("# depois de a call virar Realizada sozinha também vale", () => {
+  const realizada = { ...call, status: "realizada", atualizado_em: "2026-12-10T15:45:00Z" };
+  const depois = new Date("2026-12-10T18:00:00Z");
+  assert.deepEqual(
+    acaoDoGoogle(realizada, ev({ summary: "# Reunião", updated: "2026-12-10T17:00:00Z" }), depois),
+    { tipo: "nao_compareceu" },
+  );
+  // "#" antigo, anterior à mudança no CRM (closer marcou Realizada à mão): vale o CRM.
+  assert.equal(acaoDoGoogle(realizada, ev({ summary: "# Reunião", updated: "2026-12-10T15:00:00Z" }), depois), null);
+  // Sem "#", nada muda.
+  assert.equal(acaoDoGoogle(realizada, ev({ updated: "2026-12-10T17:00:00Z" }), depois), null);
+});
+
 test("tirar o # devolve a call", () => {
   assert.deepEqual(acaoDoGoogle({ ...call, status: "noshow" }, ev({}), antes), { tipo: "voltou" });
   assert.equal(acaoDoGoogle({ ...call, status: "noshow" }, ev({ summary: "# Reunião" }), antes), null);

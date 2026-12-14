@@ -39,7 +39,7 @@ import {
 const DIA = 86_400_000;
 const CONEXAO_CAIU = "A conexão com o Google caiu. Conecte a agenda de novo.";
 const CAMPOS_CALL =
-  "id, nome, whatsapp, instagram, email, observacao, status, inicio, closer_id, sdr_id, atualizado_em, google_evento_id, google_closer_id, meet_link";
+  "id, nome, whatsapp, instagram, email, observacao, status, inicio, closer_id, sdr_id, atualizado_em, google_evento_id, google_closer_id, meet_link, sem_google";
 
 type Call = {
   id: string;
@@ -56,6 +56,8 @@ type Call = {
   google_evento_id: string | null;
   google_closer_id: string | null;
   meet_link: string;
+  // Call lançada pelo Novo lead que já estava na agenda do closer: sem evento novo.
+  sem_google: boolean;
 };
 
 type Admin = ReturnType<typeof criarClienteAdmin>;
@@ -228,7 +230,7 @@ async function refletir(ctx: Contexto, call: Call, conhecido?: Evento) {
     return;
   }
 
-  if (call.closer_id && call.inicio && precisaDeEvento(call.status, call.inicio, agora)) {
+  if (call.closer_id && call.inicio && !call.sem_google && precisaDeEvento(call.status, call.inicio, agora)) {
     const acesso = await ctx.acesso(call.closer_id);
     if (!acesso) return;
     const { closer, sdr, duracao } = await nomeEDuracao(admin, call.closer_id, call.sdr_id);
@@ -292,7 +294,11 @@ async function refletirPendentes(ctx: Contexto, conectadas: Set<string>, incluir
     const sair =
       call.google_evento_id && (liberaAgenda(call.status, call.inicio, agora) || call.closer_id !== call.google_closer_id);
     const criar =
-      !call.google_evento_id && call.closer_id && conectadas.has(call.closer_id) && precisaDeEvento(call.status, call.inicio, agora);
+      !call.google_evento_id &&
+      !call.sem_google &&
+      call.closer_id &&
+      conectadas.has(call.closer_id) &&
+      precisaDeEvento(call.status, call.inicio, agora);
     if (!sair && !criar) continue;
     try {
       await refletir(ctx, call);

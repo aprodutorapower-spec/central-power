@@ -33,6 +33,7 @@ const ROTULO = "mb-1 block text-sm text-apagado";
 const SECAO = "space-y-3 rounded-xl border border-borda bg-cartao p-4";
 
 const SITUACOES = [
+  ["agendado", "Call marcada, ainda vai acontecer"],
   ["realizada", "Call feita, em negociação"],
   ["contrato", "Contrato enviado"],
   ["venda", "Venda fechada"],
@@ -77,6 +78,7 @@ function Formulario({
   const [diaVenda, setDiaVenda] = useState(hoje);
   const [manual, setManual] = useState({ entrada: "", parcelas: "", valor: "" });
   const venda = status === "venda";
+  const futura = status === "agendado";
 
   const escolhida =
     chave === "outra"
@@ -196,7 +198,7 @@ function Formulario({
           ) : null}
           {papel !== "closer" ? (
             <label>
-              <span className={ROTULO}>Closer que fez a call *</span>
+              <span className={ROTULO}>Closer da call *</span>
               <select name="closer" required defaultValue="" className={CAMPO}>
                 <option value="" disabled>
                   Escolha…
@@ -211,7 +213,7 @@ function Formulario({
           ) : null}
           <label>
             <span className={ROTULO}>Dia da call *</span>
-            <input name="dia_call" type="date" required max={hoje} className={CAMPO} />
+            <input name="dia_call" type="date" required {...(futura ? { min: hoje } : { max: hoje })} className={CAMPO} />
           </label>
           <label>
             <span className={ROTULO}>Horário (Brasília) *</span>
@@ -220,7 +222,7 @@ function Formulario({
         </div>
         <fieldset>
           <legend className={ROTULO}>Situação *</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2">
             {SITUACOES.map(([valor, rotulo]) => (
               <label
                 key={valor}
@@ -241,6 +243,17 @@ function Formulario({
             ))}
           </div>
         </fieldset>
+        {futura ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="criar_evento" value="sim" className="mt-0.5 h-5 w-5 accent-power" />
+            <span>
+              Criar o evento com Meet na agenda do Google do closer
+              <span className="block text-apagado">
+                Deixe desmarcado se a call já está na agenda dele (marcada antes da Central), para não duplicar.
+              </span>
+            </span>
+          </label>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
             <span className={ROTULO}>Proposta apresentada (R$)</span>
