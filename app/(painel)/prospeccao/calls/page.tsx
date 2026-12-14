@@ -99,6 +99,9 @@ export default async function MinhasCallsPage({ searchParams }: PageProps<"/pros
           <Link href="/novo-lead" className="rounded-lg border border-borda px-4 py-2 hover:border-power">
             + Novo lead
           </Link>
+          <Link href="/novo-cliente" className="rounded-lg border border-borda px-4 py-2 hover:border-power">
+            + Novo cliente
+          </Link>
           <Link href="/prospeccao/agendar" className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125">
             Agendar call
           </Link>

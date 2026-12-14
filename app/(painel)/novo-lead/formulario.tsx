@@ -32,14 +32,18 @@ const CAMPO = "w-full rounded-lg border border-borda bg-cartao-2 px-3 py-2 text-
 const ROTULO = "mb-1 block text-sm text-apagado";
 const SECAO = "space-y-3 rounded-xl border border-borda bg-cartao p-4";
 
+// Novo lead: vai para uma call ou está em follow-up. Quem já fechou entra pelo
+// Novo cliente (Ricardo, 14/12/2026: "lead é só lead mesmo").
 const SITUACOES = [
   ["agendado", "Call marcada, ainda vai acontecer"],
-  ["realizada", "Call feita, em negociação"],
-  ["contrato", "Contrato enviado"],
-  ["venda", "Venda fechada"],
+  ["realizada", "Call feita, em follow-up"],
+  ["contrato", "Contrato enviado, aguardando"],
 ] as const;
 
+export type Modo = "lead" | "cliente";
+
 export function FormNovoLead(props: {
+  modo: Modo;
   papel: "sdr" | "closer" | "admin";
   sdrs: Pessoa[];
   closers: Pessoa[];
@@ -52,6 +56,7 @@ export function FormNovoLead(props: {
 }
 
 function Formulario({
+  modo,
   papel,
   sdrs,
   closers,
@@ -59,6 +64,7 @@ function Formulario({
   hoje,
   outro,
 }: {
+  modo: Modo;
   papel: "sdr" | "closer" | "admin";
   sdrs: Pessoa[];
   closers: Pessoa[];
@@ -66,8 +72,9 @@ function Formulario({
   hoje: string;
   outro: () => void;
 }) {
+  const cliente = modo === "cliente";
   const [r, acao, enviando] = useActionState(lancarLead, {} as Resultado);
-  const [status, setStatus] = useState<string>("venda");
+  const [status, setStatus] = useState<string>(cliente ? "venda" : "agendado");
   const [ofertaId, setOfertaId] = useState(ofertas[0]?.id ?? "");
   const oferta = ofertas.find((o) => o.id === ofertaId);
   const padrao = (o?: OfertaDoForm) => {
@@ -102,7 +109,7 @@ function Formulario({
         </p>
         <div className="flex flex-wrap gap-3">
           <button onClick={outro} className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125">
-            Lançar outro lead
+            {cliente ? "Cadastrar outro cliente" : "Lançar outro lead"}
           </button>
           {papel !== "sdr" ? (
             <Link href="/crm" className="rounded-lg border border-borda px-4 py-2 hover:border-power">
@@ -179,7 +186,7 @@ function Formulario({
       </section>
 
       <section className={SECAO}>
-        <h2 className="text-lg font-semibold">Call</h2>
+        <h2 className="text-lg font-semibold">{cliente ? "Call de venda" : "Call"}</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {papel !== "sdr" ? (
             <label>
@@ -220,6 +227,9 @@ function Formulario({
             <input name="hora_call" type="time" required className={CAMPO} />
           </label>
         </div>
+        {cliente ? (
+          <input type="hidden" name="status" value="venda" />
+        ) : (
         <fieldset>
           <legend className={ROTULO}>Situação *</legend>
           <div className="grid gap-2 sm:grid-cols-2">
@@ -243,6 +253,7 @@ function Formulario({
             ))}
           </div>
         </fieldset>
+        )}
         {futura ? (
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="criar_evento" value="sim" className="mt-0.5 h-5 w-5 accent-power" />

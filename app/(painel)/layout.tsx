@@ -100,6 +100,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/painel-vendas", rotulo: "Painel de vendas", curto: "Painel", icone: "relatorios" as const, grupo: VENDAS },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
         { href: "/novo-lead", rotulo: "Novo lead", curto: "Novo", icone: "calls" as const, grupo: VENDAS },
+        { href: "/novo-cliente", rotulo: "Novo cliente", curto: "Cliente", icone: "clientes" as const, grupo: VENDAS },
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
         { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const, grupo: VENDAS },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
