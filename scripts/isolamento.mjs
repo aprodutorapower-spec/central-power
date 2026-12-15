@@ -1394,6 +1394,50 @@ async function testarTarefas() {
   confere("tarefa não passa para outro dono", Boolean(erroDono) || dono?.dono_id === est1.perfilId);
 }
 
+async function testarDossie() {
+  const titular = await criarPessoa("DTIT", "estrategista");
+  const outro = await criarPessoa("DOUT", "estrategista");
+  const sdr = await criarPessoa("DSDR", "sdr");
+  const closer = await criarPessoa("DCLO", "closer");
+  const gestor = await criarPessoa("DADM", "admin");
+  const anonimo = createClient(URL, ANON, semSessao);
+  const { data: parceria, error } = await gestor.cliente.rpc("adicionar_cliente_antigo", {
+    p_nome: `${MARCA} dossiê`, p_whatsapp: "", p_inicio: "2026-12-01", p_estrategista: titular.perfilId, p_feitas: [],
+  });
+  if (error) throw error;
+
+  const { error: e1 } = await titular.cliente.from("dossies").upsert({ parceria_id: parceria, nicho: "Nicho teste" });
+  const { error: e2 } = await titular.cliente.from("dossie_respostas").upsert({ parceria_id: parceria, codigo: "P01", secao: "A", resposta: "Resposta teste" });
+  const { error: e3 } = await titular.cliente.from("dossie_acessos").upsert({ parceria_id: parceria, texto: "login teste" });
+  const { error: e4 } = await titular.cliente.from("dossie_notas").insert({ parceria_id: parceria, titulo: "Links" });
+  confere("titular escreve no dossiê, nos acessos e nas anotações", !e1 && !e2 && !e3 && !e4);
+
+  for (const [quem, pessoa] of [["outro estrategista", outro], ["SDR", sdr], ["closer", closer]]) {
+    const { data: lido } = await pessoa.cliente.from("dossie_respostas").select("resposta").eq("parceria_id", parceria);
+    const { data: cab } = await pessoa.cliente.rpc("dossie_do_cliente", { p_parceria: parceria });
+    confere(`${quem} lê o dossiê e o cabeçalho do cliente`, lido?.[0]?.resposta === "Resposta teste" && cab?.nome === `${MARCA} dossiê` && cab?.pode_editar === false);
+    const { data: acessos } = await pessoa.cliente.from("dossie_acessos").select("texto").eq("parceria_id", parceria);
+    confere(`${quem} não vê os acessos do cliente`, !acessos?.length);
+    await pessoa.cliente.from("dossie_respostas").update({ resposta: "mexido" }).eq("parceria_id", parceria);
+    await pessoa.cliente.from("dossies").update({ nicho: "mexido" }).eq("parceria_id", parceria);
+    await pessoa.cliente.from("dossie_notas").delete().eq("parceria_id", parceria);
+    const { error: ins } = await pessoa.cliente.from("dossie_respostas").insert({ parceria_id: parceria, codigo: "P02", secao: "A", resposta: "intruso" });
+    confere(`${quem} não cria resposta no dossiê`, Boolean(ins));
+  }
+  const { data: resp } = await servico.from("dossie_respostas").select("resposta").eq("parceria_id", parceria);
+  const { data: ficha } = await servico.from("dossies").select("nicho").eq("parceria_id", parceria).single();
+  const { data: notas } = await servico.from("dossie_notas").select("id").eq("parceria_id", parceria);
+  confere("dossiê intacto depois das tentativas de quem só lê", resp?.length === 1 && resp[0].resposta === "Resposta teste" && ficha?.nicho === "Nicho teste" && notas?.length === 1);
+
+  const { data: anon } = await anonimo.from("dossie_respostas").select("codigo").eq("parceria_id", parceria);
+  const { data: anonCab } = await anonimo.rpc("dossie_do_cliente", { p_parceria: parceria });
+  confere("sem login não lê dossiê", !anon?.length && !anonCab);
+  const { data: admAcessos } = await gestor.cliente.from("dossie_acessos").select("texto").eq("parceria_id", parceria);
+  const { error: admEscreve } = await gestor.cliente.from("dossies").update({ nicho: "Nicho do admin" }).eq("parceria_id", parceria);
+  confere("admin vê os acessos e escreve no dossiê", admAcessos?.[0]?.texto === "login teste" && !admEscreve);
+  await servico.from("parcerias").delete().eq("id", parceria);
+}
+
 try {
   await limpar();
   await testar();
@@ -1411,6 +1455,8 @@ try {
   await testarParcerias();
   await limpar();
   await testarTarefas();
+  await limpar();
+  await testarDossie();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;

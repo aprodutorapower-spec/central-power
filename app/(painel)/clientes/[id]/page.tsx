@@ -187,7 +187,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
         </div>
       ) : null}
 
-      <nav className="mt-6 flex gap-6 border-b border-borda text-sm" aria-label="Partes da ficha">
+      <nav className="mt-6 flex gap-x-6 gap-y-2 overflow-x-auto whitespace-nowrap border-b border-borda text-sm" aria-label="Partes da ficha">
         {ABAS.map(([a, rotulo]) => (
           <Link
             key={a}
@@ -198,6 +198,9 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             {rotulo}
           </Link>
         ))}
+        <Link href={`/dossies/${id}`} className="border-b-2 border-transparent px-1 pb-2 text-apagado hover:text-texto">
+          Dossiê
+        </Link>
       </nav>
 
       {aba === "entregas" ? (

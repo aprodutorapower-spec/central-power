@@ -333,6 +333,11 @@ export function Ficha({
               <p className="text-apagado">Dia da venda: {diaDe(lead.vendido_em).split("-").reverse().join("/")}</p>
             ) : null}
             {lead.status === "venda" ? (
+              <a href={`/dossies/lead/${lead.id}`} className="mt-1 inline-block underline decoration-power underline-offset-4">
+                Abrir dossiê do cliente
+              </a>
+            ) : null}
+            {lead.status === "venda" ? (
               <EditarVenda lead={lead} venda={venda} ofertas={ofertas} />
             ) : null}
           </div>

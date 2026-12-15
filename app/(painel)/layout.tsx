@@ -106,6 +106,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
         { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const, grupo: GESTAO },
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const, grupo: GESTAO },
+        { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const, grupo: GESTAO },
         { href: "/acompanhamento", rotulo: "Entrega", icone: "modelos" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
         { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
@@ -119,6 +120,7 @@ function menuDoPapel(papel: Papel | undefined) {
       return [
         { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const },
         { href: "/clientes", rotulo: "Meus clientes de parceria", curto: "Clientes", icone: "clientes" as const },
+        { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const },
         { href: VISAO_LANCAMENTOS, rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const, grupo: LANCAMENTOS },
         { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },
       ];
@@ -127,11 +129,13 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/prospeccao", rotulo: "Minha prospecção", curto: "Prospecção", icone: "toques" as const },
         { href: "/prospeccao/agendar", rotulo: "Agendar call", curto: "Agendar", icone: "agendar" as const },
         { href: "/prospeccao/calls", rotulo: "Minhas calls", curto: "Calls", icone: "calls" as const },
+        { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const },
         { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const },
       ];
     case "closer":
       return [
         { href: "/crm", rotulo: "Meu CRM", curto: "CRM", icone: "crm" as const },
+        { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const },
         { href: "/horarios", rotulo: "Meus horários", curto: "Horários", icone: "agendar" as const },
         { href: "/meu-relatorio", rotulo: "Meu relatório", curto: "Relatório", icone: "relatorios" as const },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const },
