@@ -106,6 +106,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
         { href: "/links", rotulo: "Links de venda", curto: "Links", icone: "links" as const, grupo: VENDAS },
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
+        { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const, grupo: GESTAO },
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const, grupo: GESTAO },
         { href: "/acompanhamento", rotulo: "Acompanhamento da entrega", curto: "Entrega", icone: "modelos" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
@@ -118,6 +119,7 @@ function menuDoPapel(papel: Papel | undefined) {
       ];
     case "estrategista":
       return [
+        { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const },
         { href: "/clientes", rotulo: "Meus clientes de parceria", curto: "Clientes", icone: "clientes" as const },
         { href: VISAO_LANCAMENTOS, rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const, grupo: LANCAMENTOS },
         { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },

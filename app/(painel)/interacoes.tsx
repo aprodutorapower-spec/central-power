@@ -64,6 +64,7 @@ const ICONES = {
   comissoes: "M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7",
   clientes: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM3 21a6 6 0 0 1 12 0M15 13l2 2 4-4",
   lancamentos: "M4 20 10 14l4 4 6-8M14 10h6v6",
+  tarefas: "M4 5h16v15H4zM8 3v4M16 3v4M8 12l2 2 4-4",
 };
 
 // Marca o item mais específico que bate com a página atual.

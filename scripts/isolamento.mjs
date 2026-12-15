@@ -806,7 +806,9 @@ async function testarLeads() {
     .from("playbook_guias").insert({ dia: 364, url: "https://docs.google.com/x?tab=t.1" });
   confere("estrategista não cria guia", !!criouGuia);
   const { data: ofertasSdr } = await sdr1.cliente.from("ofertas").select("id");
-  confere("SDR não lê ofertas", !ofertasSdr?.length);
+  // Desde 14/12/2026 a SDR lê as ofertas ativas (Novo cliente), mas não grava.
+  const { data: inativasSdr } = await servico.from("ofertas").select("id").eq("ativa", false);
+  confere("SDR não lê oferta inativa", !ofertasSdr?.some((o) => inativasSdr?.some((i) => i.id === o.id)));
   const { data: ofertasEst } = await estrategista.cliente.from("ofertas").select("id");
   confere("estrategista não lê ofertas", !ofertasEst?.length);
   const { data: ofertas } = await closer1.cliente.from("ofertas").select("id").order("ordem");
@@ -1096,8 +1098,12 @@ async function testarGoogle() {
   confere("Realizada automática", (await status()) === "realizada");
   const { data: hist } = await c1.cliente.from("lead_eventos").select("detalhe").eq("lead_id", lead).eq("tipo", "status");
   confere("histórico guarda que veio do Google", hist?.some((e) => e.detalhe?.origem === "google") && hist?.some((e) => e.detalhe?.origem === "automatico"));
+  // "#" escrito depois da Realizada automática também vale (14/12/2026).
+  await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "nao_compareceu", p_inicio: null });
+  confere("# depois da Realizada automática marca não compareceu", (await status()) === "noshow");
+  await servico.from("leads").update({ status: "contrato" }).eq("id", lead);
   const { data: deNovo } = await servico.rpc("aplicar_google", { p_lead: lead, p_acao: "nao_compareceu", p_inicio: null });
-  confere("Google não mexe em call que já saiu de Agendado", deNovo === false && (await status()) === "realizada");
+  confere("Google não mexe em call que o closer já levou adiante", deNovo === false && (await status()) === "contrato");
 
   await servico.from("leads").update({ meet_link: "https://meet.google.com/teste" }).eq("id", lead);
   const { data: daSdr } = await sdr.cliente.from("leads").select("meet_link").eq("id", lead).single();
@@ -1359,6 +1365,35 @@ async function testarParcerias() {
   confere("tirar o apoio corta o acesso dele", !semApoio?.length);
 }
 
+// Minhas tarefas: cada um vê e mexe só nas próprias, nem o admin vê as dos outros.
+async function testarTarefas() {
+  const est1 = await criarPessoa("TEST1", "estrategista");
+  const est2 = await criarPessoa("TEST2", "estrategista");
+  const gestor = await criarPessoa("TADM", "admin");
+  const anonimo = createClient(URL, ANON, semSessao);
+
+  const { data: criada, error } = await est1.cliente
+    .from("tarefas")
+    .insert({ titulo: `${MARCA} tarefa`, prazo: "2026-12-20" })
+    .select("id, dono_id")
+    .single();
+  confere("estrategista cria a própria tarefa", !error && criada?.dono_id === est1.perfilId);
+  const { error: erroAlheia } = await est2.cliente.from("tarefas").insert({ titulo: `${MARCA} alheia`, dono_id: est1.perfilId });
+  confere("ninguém cria tarefa em nome de outro", Boolean(erroAlheia));
+
+  for (const [quem, cliente] of [["outro estrategista", est2.cliente], ["admin", gestor.cliente], ["sem login", anonimo]]) {
+    const { data } = await cliente.from("tarefas").select("id").eq("id", criada.id);
+    confere(`${quem} não vê a tarefa de outro`, !data?.length);
+    await cliente.from("tarefas").update({ titulo: "mexido" }).eq("id", criada.id);
+    await cliente.from("tarefas").delete().eq("id", criada.id);
+  }
+  const { data: depois } = await servico.from("tarefas").select("titulo").eq("id", criada.id).single();
+  confere("tarefa continua intacta depois das tentativas", depois?.titulo === `${MARCA} tarefa`);
+  const { error: erroDono } = await est1.cliente.from("tarefas").update({ dono_id: est2.perfilId }).eq("id", criada.id);
+  const { data: dono } = await servico.from("tarefas").select("dono_id").eq("id", criada.id).single();
+  confere("tarefa não passa para outro dono", Boolean(erroDono) || dono?.dono_id === est1.perfilId);
+}
+
 try {
   await limpar();
   await testar();
@@ -1374,6 +1409,8 @@ try {
   await testarComissoes();
   await limpar();
   await testarParcerias();
+  await limpar();
+  await testarTarefas();
 } catch (erro) {
   console.error("Erro ao rodar o teste:", erro.message ?? erro);
   falhas += 1;
