@@ -61,6 +61,35 @@ export async function registrarVenda(_anterior: Resultado, f: FormData): Promise
   return pronto("Venda registrada. O cliente já entrou em Clientes de parceria.");
 }
 
+// Corrige uma venda já registrada (Ricardo, 15/12/2026). Closer da venda ou admin.
+export async function editarVenda(_anterior: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await doQuadro();
+  if (!sessao) return { erro: "Sem permissão." };
+  const escolha = texto(f, "condicao");
+  const tabela = escolha.startsWith("c:");
+  const lead = texto(f, "lead");
+  const { error } = await sessao.supabase.rpc("editar_venda", {
+    p_lead: lead,
+    p_dia_venda: texto(f, "dia_venda") || null,
+    p_oferta: texto(f, "oferta") || null,
+    p_condicao: tabela ? escolha.slice(2) : null,
+    p_entrada: tabela ? null : (numeroBR(texto(f, "entrada")) ?? 0),
+    p_parcelas: tabela ? null : Number.parseInt(texto(f, "parcelas") || "0", 10) || 0,
+    p_valor_parcela: tabela ? null : (numeroBR(texto(f, "valor_parcela")) ?? 0),
+    p_meio: tabela ? null : texto(f, "meio"),
+    p_entrada_como: texto(f, "entrada_como"),
+    p_primeira_parcela: texto(f, "primeira_parcela") || null,
+    p_referido: f.get("referido") === "sim",
+  });
+  if (error) return { erro: mensagemDeErro(error) };
+  revalidatePath("/clientes", "layout");
+  revalidatePath("/acompanhamento");
+  revalidatePath("/relatorios", "layout");
+  revalidatePath("/comissoes");
+  revalidatePath("/painel-vendas");
+  return pronto("Venda corrigida.");
+}
+
 export async function marcarPerdido(_anterior: Resultado, f: FormData): Promise<Resultado> {
   const sessao = await doQuadro();
   if (!sessao) return { erro: "Sem permissão." };

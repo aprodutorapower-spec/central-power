@@ -40,6 +40,7 @@ export type LeadLido = {
   proposta: number | null;
   obs_closer: string;
   venda: Record<string, unknown> | null;
+  vendido_em: string | null;
   perda_motivo_id: string | null;
   perda_obs: string;
   perda_followup: string | null;
@@ -54,7 +55,7 @@ export type LeadLido = {
 };
 
 export const CAMPOS_LEAD =
-  "id, nome, whatsapp, instagram, email, origem, perfil, observacao, sdr_id, sdr_origem_id, closer_id, inicio, status, retomar_em, proposta, obs_closer, venda, perda_motivo_id, perda_obs, perda_followup, perda_retomar_em, perda_zoom, atualizado_em, meet_link, grupo_link, grupo_criado_em, link_enviado_em, confirmada_em";
+  "id, nome, whatsapp, instagram, email, origem, perfil, observacao, sdr_id, sdr_origem_id, closer_id, inicio, status, retomar_em, proposta, obs_closer, venda, vendido_em, perda_motivo_id, perda_obs, perda_followup, perda_retomar_em, perda_zoom, atualizado_em, meet_link, grupo_link, grupo_criado_em, link_enviado_em, confirmada_em";
 
 // Instante de N dias atrás (fora do componente, que precisa ser "puro").
 export function diasAtras(dias: number) {

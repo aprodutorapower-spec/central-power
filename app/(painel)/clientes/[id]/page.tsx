@@ -513,7 +513,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             </Bloco>
           </div>
         ) : (
-          <AbaVenda lead={lead} nomes={nomes} />
+          <AbaVenda lead={lead} nomes={nomes} admin={admin} />
         )
       ) : null}
 
@@ -548,7 +548,7 @@ function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode
 
 const texto = (v: unknown) => (v == null || v === "" ? "—" : String(v));
 
-function AbaVenda({ lead, nomes }: { lead: LeadFicha | null; nomes: Record<string, string> }) {
+function AbaVenda({ lead, nomes, admin }: { lead: LeadFicha | null; nomes: Record<string, string>; admin: boolean }) {
   if (!lead) return <p className="mt-6 text-sm text-apagado">Não consegui ler os dados da venda.</p>;
   const v = lead.venda ?? {};
   const nome = (id: string | null) => (id ? (nomes[id] ?? "—") : "—");
@@ -618,6 +618,14 @@ function AbaVenda({ lead, nomes }: { lead: LeadFicha | null; nomes: Record<strin
         <Linha rotulo="Anotação do closer">
           <span className="whitespace-pre-line">{texto(lead.obs_closer)}</span>
         </Linha>
+        {admin ? (
+          <Link
+            href={`/crm?lead=${lead.id}`}
+            className="mt-3 inline-block rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power"
+          >
+            Editar venda no CRM
+          </Link>
+        ) : null}
       </Bloco>
     </div>
   );

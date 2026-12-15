@@ -18,6 +18,10 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
   const admin = perfil.papel === "admin";
   const params = await searchParams;
   const filtro = admin && typeof params.closer === "string" ? params.closer : "";
+  // ?lead=<id> abre a ficha direto, mesmo venda antiga que já saiu do quadro
+  // (link "Editar venda" da ficha do cliente de parceria).
+  const abrir =
+    typeof params.lead === "string" && /^[0-9a-f-]{36}$/.test(params.lead) ? params.lead : "";
   // Visão de calendário (Ricardo, 11/12/2026): a semana escolhida, de segunda a domingo.
   const calendario = params.ver === "calendario";
   const dia = hoje();
@@ -32,7 +36,9 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
     .order("inicio", { ascending: true });
   consulta = calendario
     ? consulta.gte("inicio", `${segunda}T00:00:00-03:00`).lt("inicio", `${somarDias(segunda, 7)}T00:00:00-03:00`)
-    : consulta.or(`status.in.(agendado,realizada,contrato,noshow,remarcar),atualizado_em.gte."${desde}"`);
+    : consulta.or(
+        `status.in.(agendado,realizada,contrato,noshow,remarcar),atualizado_em.gte."${desde}"${abrir ? `,id.eq.${abrir}` : ""}`,
+      );
   if (filtro) consulta = consulta.eq("closer_id", filtro);
   else if (!admin) consulta = consulta.eq("closer_id", perfil.id);
 
@@ -162,6 +168,7 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
           motivos={motivos ?? []}
           hoje={dia}
           mostrarCloser={admin && !filtro}
+          abrir={abrir}
         />
       )}
 

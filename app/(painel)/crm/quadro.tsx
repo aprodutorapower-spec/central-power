@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { diaDe } from "@/lib/datas";
 import {
   COLUNAS_CRM,
   ehVendaCheia,
@@ -19,6 +20,7 @@ import {
 } from "@/lib/vendas";
 import type { LeadLido } from "../dados-vendas";
 import {
+  editarVenda,
   historicoDoLead,
   horariosParaRemarcar,
   marcarPerdido,
@@ -79,10 +81,11 @@ type Props = {
   motivos: Motivo[];
   hoje: string;
   mostrarCloser: boolean;
+  abrir?: string;
 };
 
-export function Quadro({ leads, ofertas, pedidos, motivos, hoje, mostrarCloser }: Props) {
-  const [aberto, setAberto] = useState<{ id: string; status?: string } | null>(null);
+export function Quadro({ leads, ofertas, pedidos, motivos, hoje, mostrarCloser, abrir }: Props) {
+  const [aberto, setAberto] = useState<{ id: string; status?: string } | null>(abrir ? { id: abrir } : null);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [movendo, mover] = useTransition();
@@ -326,6 +329,12 @@ export function Ficha({
               {venda.primeira_parcela ? ` · 1ª parcela ${String(venda.primeira_parcela).split("-").reverse().join("/")}` : ""}
               {venda.referido ? " · referido" : ""}
             </p>
+            {lead.vendido_em ? (
+              <p className="text-apagado">Dia da venda: {diaDe(lead.vendido_em).split("-").reverse().join("/")}</p>
+            ) : null}
+            {lead.status === "venda" ? (
+              <EditarVenda lead={lead} venda={venda} ofertas={ofertas} />
+            ) : null}
           </div>
         ) : null}
         {lead.status === "perdido" && motivo ? (
@@ -677,6 +686,178 @@ function FormVenda({
       >
         {enviando ? "Registrando…" : "Registrar venda"}
       </button>
+      <Retorno r={r} />
+    </form>
+  );
+}
+
+// Corrigir uma venda já registrada (Ricardo, 15/12/2026): oferta, condição,
+// entrada, 1ª parcela, referido e dia da venda. Começa com o que está gravado.
+function EditarVenda({
+  lead,
+  venda,
+  ofertas,
+}: {
+  lead: LeadDoQuadro;
+  venda: Record<string, string | number | boolean | null>;
+  ofertas: OfertaDaVenda[];
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [r, setR] = useState<Resultado>(VAZIO);
+  const [enviando, iniciar] = useTransition();
+  const ofertaAtual = String(venda.oferta_id ?? "");
+  // A oferta da venda pode ter sido desativada depois: continua na lista.
+  const lista =
+    ofertas.some((o) => o.id === ofertaAtual) || !ofertaAtual
+      ? ofertas
+      : [...ofertas, { id: ofertaAtual, nome: `${String(venda.oferta)} (desativada)`, condicoes: [] }];
+  const [ofertaId, setOfertaId] = useState(ofertaAtual || lista[0]?.id || "");
+  const oferta = lista.find((o) => o.id === ofertaId);
+  const igual = (c: CondicaoDaVenda) =>
+    c.nome === venda.condicao &&
+    Number(c.entrada) === Number(venda.entrada) &&
+    Number(c.parcelas) === Number(venda.parcelas) &&
+    Number(c.valor_parcela) === Number(venda.valor_parcela);
+  const [chave, setChave] = useState(() => {
+    const c = oferta?.condicoes.find(igual);
+    return c ? `c:${c.id}` : "outra";
+  });
+  const numero = (v: unknown) => (Number(v) ? String(v).replace(".", ",") : "0");
+  const [manual, setManual] = useState({
+    entrada: numero(venda.entrada),
+    parcelas: String(Number(venda.parcelas) || 0),
+    valor: numero(venda.valor_parcela),
+  });
+  const escolhida = oferta?.condicoes.find((c) => `c:${c.id}` === chave);
+  const valorManual = (t: string) => Number(t.replace(/\./g, "").replace(",", ".")) || 0;
+  const total = escolhida
+    ? totalDaCondicao(escolhida)
+    : valorManual(manual.entrada) + (Number.parseInt(manual.parcelas || "0", 10) || 0) * valorManual(manual.valor);
+  const dia = typeof venda.dia === "string" ? venda.dia : lead.vendido_em ? diaDe(lead.vendido_em) : "";
+
+  if (!aberto)
+    return (
+      <div className="mt-2">
+        <button type="button" onClick={() => setAberto(true)} className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">
+          Editar venda
+        </button>
+        {r.ok ? <p className="mt-2 text-sm text-ok">{r.ok}</p> : null}
+      </div>
+    );
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        iniciar(async () => {
+          const resposta = await editarVenda(VAZIO, dados);
+          setR(resposta);
+          if (resposta.ok) setAberto(false);
+        });
+      }}
+      className="mt-3 space-y-3 border-t border-borda pt-3"
+    >
+      <p className="font-semibold">Editar venda</p>
+      <input type="hidden" name="lead" value={lead.id} />
+      <input type="hidden" name="condicao" value={chave} />
+      <label className="block">
+        <span className={ROTULO}>Dia da venda</span>
+        <input name="dia_venda" type="date" required defaultValue={dia} className={CAMPO} />
+        <span className="mt-1 block text-xs text-apagado">
+          Mudar o dia anda junto os prazos e a linha do tempo do cliente de parceria.
+        </span>
+      </label>
+      <label className="block">
+        <span className={ROTULO}>Oferta</span>
+        <select
+          name="oferta"
+          value={ofertaId}
+          onChange={(e) => {
+            setOfertaId(e.target.value);
+            const nova = lista.find((o) => o.id === e.target.value);
+            const padrao = nova?.condicoes.find((c) => c.padrao) ?? nova?.condicoes[0];
+            setChave(padrao ? `c:${padrao.id}` : "outra");
+          }}
+          className={CAMPO}
+        >
+          {lista.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.nome}
+            </option>
+          ))}
+        </select>
+      </label>
+      <fieldset>
+        <legend className={ROTULO}>Condição</legend>
+        <div className="space-y-2">
+          {(oferta?.condicoes ?? []).map((c) => (
+            <label key={c.id} className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${chave === `c:${c.id}` ? "border-power" : "border-borda"}`}>
+              <input type="radio" checked={chave === `c:${c.id}`} onChange={() => setChave(`c:${c.id}`)} className="mt-0.5 accent-power" />
+              <span>
+                <span className="font-semibold">{c.nome}</span>
+                <span className="block text-apagado">
+                  {textoDaCondicao(c)} · total {reais(totalDaCondicao(c))}
+                </span>
+              </span>
+            </label>
+          ))}
+          <label className={`flex cursor-pointer gap-3 rounded-lg border p-3 ${chave === "outra" ? "border-power" : "border-borda"}`}>
+            <input type="radio" checked={chave === "outra"} onChange={() => setChave("outra")} className="mt-0.5 accent-power" />
+            <span className="font-semibold">Outra condição (digitar os valores)</span>
+          </label>
+        </div>
+      </fieldset>
+      {chave === "outra" ? (
+        <div className="grid gap-3 sm:grid-cols-4">
+          <label>
+            <span className={ROTULO}>Entrada (R$)</span>
+            <input name="entrada" inputMode="decimal" value={manual.entrada} onChange={(e) => setManual({ ...manual, entrada: e.target.value })} className={CAMPO} />
+          </label>
+          <label>
+            <span className={ROTULO}>Parcelas</span>
+            <input name="parcelas" inputMode="numeric" value={manual.parcelas} onChange={(e) => setManual({ ...manual, parcelas: e.target.value })} className={CAMPO} />
+          </label>
+          <label>
+            <span className={ROTULO}>Valor da parcela (R$)</span>
+            <input name="valor_parcela" inputMode="decimal" value={manual.valor} onChange={(e) => setManual({ ...manual, valor: e.target.value })} className={CAMPO} />
+          </label>
+          <label>
+            <span className={ROTULO}>Meio</span>
+            <input name="meio" defaultValue={String(venda.meio ?? "PIX/boleto")} maxLength={40} className={CAMPO} />
+          </label>
+        </div>
+      ) : null}
+      <p>
+        Total do contrato: <span className="font-semibold">{reais(total)}</span>
+        {ehVendaCheia(total) ? <span className="ml-2 text-power-claro">venda cheia</span> : null}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label>
+          <span className={ROTULO}>Entrada paga no</span>
+          <select name="entrada_como" defaultValue={String(venda.entrada_como || "PIX")} className={CAMPO}>
+            {ENTRADA_COMO.map((m) => (
+              <option key={m}>{m}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className={ROTULO}>1ª parcela</span>
+          <input name="primeira_parcela" type="date" defaultValue={String(venda.primeira_parcela ?? "")} className={CAMPO} />
+        </label>
+      </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" name="referido" value="sim" defaultChecked={Boolean(venda.referido)} className="h-5 w-5 accent-power" />
+        Lead referido (indicado por cliente)
+      </label>
+      <div className="flex flex-wrap gap-3">
+        <button disabled={enviando} className="rounded-lg bg-power px-4 py-2 font-semibold hover:brightness-125 disabled:opacity-50">
+          {enviando ? "Salvando…" : "Salvar correção"}
+        </button>
+        <button type="button" onClick={() => setAberto(false)} className="rounded-lg border border-borda px-4 py-2 hover:border-power">
+          Cancelar
+        </button>
+      </div>
       <Retorno r={r} />
     </form>
   );

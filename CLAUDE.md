@@ -223,6 +223,12 @@ Pauta automática da call de sexta, integrações, lançamentos perpétuos, dom�
 - Visões Lista (por prazo; "Mais para frente" e "Feitas" recolhidos), Quadro (A fazer / Fazendo / Feito; passo e checkpoint não têm "Fazendo") e Semana (atrasadas + 7 dias); a escolha fica guardada no aparelho. Regras em `lib/tarefas.ts` (testadas).
 - O Marco também pediu as tarefas na Google Agenda dele: não feito (estrategista não conecta o Google hoje); fica como próximo passo se o Ricardo quiser.
 
+## Editar venda (Ricardo, 15/12/2026)
+- Pedido: "se atualmente não é possível editar alguma venda, preciso que você torne isso possível". Antes não dava: a venda só era registrada.
+- Ficha da call no CRM, caixa da venda, botão "Editar venda" (closer da venda ou admin; SDR não): dia da venda, oferta, condição da tabela ou "Outra condição" digitada (já vem com os números gravados), entrada paga no, 1ª parcela e referido. Grava por `editar_venda` (migration `20261223000002`), que mantém o resto do `leads.venda` (`lancada`, pedido aprovado), recusa mês de comissão fechado (o antigo e o novo) e registra `editou_venda` no histórico. Mesmos números da venda guardam o nome da condição; números novos viram "Condição combinada na venda".
+- Mudar o dia da venda anda junto `parcerias.inicio` e os prazos de `parceria_entregas` e `parceria_passos` (tudo conta do D0).
+- Venda com mais de 30 dias sai do quadro: `/crm?lead=<id>` abre a ficha direto, e a aba "Cliente e venda" da ficha do cliente de parceria tem "Editar venda no CRM" (só admin).
+
 ## Painel de vendas (Ricardo, 10/12/2026)
 - Pedido dele: um dashboard para os admins a partir dos prints do painel das social sellers da Berry. Do topo de lá só entrou "Calls de hoje" (saudação, "Novos leads do site" e "Meta de subida por ciclo" ficaram de fora, a pedido dele).
 - Tela `/painel-vendas` (só admin; primeiro item da pasta Vendas). Contas em `lib/painel-vendas.ts` (testadas). Blocos: Calls de hoje (não muda com filtro); filtros de seller, closer, datas e atalhos de período (padrão: esta semana, de segunda a domingo); Resumo geral com Copiar; Funil agora (fotografia de todos os leads, rosca e funil acumulado; não muda com o período); Por perfil de abordagem (perfil x seller); Por closer (abas, ganhos/andamento/perdas, conversão contra a meta de 30% em `META_CONVERSAO_CLOSER` e lista de leads de cada closer).

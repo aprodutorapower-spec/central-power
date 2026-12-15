@@ -241,6 +241,10 @@ export function textoDoEvento(e: Evento, nomes: Record<string, string>) {
       return `Lead lançado direto no CRM (${nomeDoStatus(e.para_status)}), call com ${nome(d.closer_id)} em ${quando(d.inicio)}`;
     case "venda":
       return `Venda fechada: ${reais(Number(d.total))}`;
+    case "editou_venda":
+      return `Venda corrigida: ${reais(Number(d.total_antes))} → ${reais(Number(d.total))}${
+        d.dia_antes !== d.dia && typeof d.dia === "string" ? `, dia da venda ${d.dia.split("-").reverse().join("/")}` : ""
+      }`;
     case "perdido":
       return `Perdido${d.followup ? ` (reaquecer: ${d.followup})` : ""}`;
     default:
@@ -305,6 +309,7 @@ const ERROS: Record<string, string> = {
   CALL_PASSADA: "Esse horário já passou. Escolha \"Call feita\", \"Contrato enviado\" ou \"Venda fechada\".",
   LIBERACAO: "Essa liberação não existe mais. Recarregue a página.",
   VENDA_DATA: "Confira o dia da venda (não pode ser depois de hoje).",
+  SEM_VENDA: "Esse lead não está como venda fechada. Recarregue a página.",
 };
 
 export function mensagemDeErro(erro: { message?: string } | null | undefined) {
