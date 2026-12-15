@@ -283,19 +283,23 @@ function Semana({ tarefas, hoje, mudar, editar }: Props) {
   ];
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
+      <div className="divide-y divide-borda overflow-hidden rounded-xl border border-borda bg-cartao">
         {colunas.map((c) => (
-          <section key={c.chave} className="min-w-0 rounded-xl border border-borda bg-cartao p-2">
-            <h2 className={`mb-2 px-1 text-sm font-semibold ${c.alerta ? "text-power-claro" : ""}`}>
-              {c.nome} <span className="text-apagado">· {c.tarefas.length}</span>
+          <section key={c.chave} className="flex flex-col gap-2 p-3 md:flex-row md:gap-4">
+            <h2 className={`shrink-0 text-sm font-semibold md:w-32 md:pt-3 ${c.alerta ? "text-power-claro" : ""}`}>
+              {c.nome} <span className="font-normal text-apagado">· {c.tarefas.length}</span>
             </h2>
-            <ul className="space-y-2">
-              {c.tarefas.map((t) => (
-                <li key={t.chave} className="rounded-lg border border-borda bg-cartao-2">
-                  <Item tarefa={t} hoje={hoje} mudar={mudar} editar={editar} compacto semPrazo />
-                </li>
-              ))}
-            </ul>
+            {c.tarefas.length ? (
+              <ul className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {c.tarefas.map((t) => (
+                  <li key={t.chave} className="min-w-0 rounded-lg border border-borda bg-cartao-2">
+                    <Item tarefa={t} hoje={hoje} mudar={mudar} editar={editar} compacto semPrazo />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-apagado md:pt-3">Nada para este dia.</p>
+            )}
           </section>
         ))}
       </div>
@@ -346,7 +350,7 @@ function Item({
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <p className={`break-words ${feito ? "text-apagado line-through" : "font-medium"}`}>{t.titulo}</p>
+          <p className={`min-w-0 [overflow-wrap:anywhere] ${feito ? "text-apagado line-through" : "font-medium"}`}>{t.titulo}</p>
           {t.status === "fazendo" ? <span className="text-xs text-atencao">Fazendo</span> : null}
         </div>
         <p className="mt-0.5 text-xs text-apagado">
