@@ -150,7 +150,7 @@ export default async function AcompanhamentoPage({ searchParams }: PageProps<"/a
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="text-2xl font-semibold">Acompanhamento da entrega</h1>
+      <h1 className="text-2xl font-semibold">Entrega</h1>
       <p className="mt-1 text-sm text-apagado">
         Todos os clientes em andamento, do mais urgente para o menos. Clique num cliente para abrir a ficha.
       </p>

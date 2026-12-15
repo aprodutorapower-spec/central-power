@@ -99,8 +99,6 @@ function menuDoPapel(papel: Papel | undefined) {
       return [
         { href: "/painel-vendas", rotulo: "Painel de vendas", curto: "Painel", icone: "relatorios" as const, grupo: VENDAS },
         { href: "/crm", rotulo: "CRM", icone: "crm" as const, grupo: VENDAS },
-        { href: "/novo-lead", rotulo: "Novo lead", curto: "Novo", icone: "calls" as const, grupo: VENDAS },
-        { href: "/novo-cliente", rotulo: "Novo cliente", curto: "Cliente", icone: "clientes" as const, grupo: VENDAS },
         { href: "/agendas", rotulo: "Agendas", icone: "agendar" as const, grupo: VENDAS },
         { href: "/horarios-livres", rotulo: "Horários livres", curto: "Livres", icone: "agendar" as const, grupo: VENDAS },
         { href: "/ofertas", rotulo: "Ofertas", icone: "ofertas" as const, grupo: VENDAS },
@@ -108,7 +106,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/rotina", rotulo: "Rotina das SDRs", curto: "SDRs", icone: "rotina" as const, grupo: VENDAS },
         { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const, grupo: GESTAO },
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const, grupo: GESTAO },
-        { href: "/acompanhamento", rotulo: "Acompanhamento da entrega", curto: "Entrega", icone: "modelos" as const, grupo: GESTAO },
+        { href: "/acompanhamento", rotulo: "Entrega", icone: "modelos" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
         { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const, grupo: GESTAO },

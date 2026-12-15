@@ -101,10 +101,10 @@ export default async function CrmPage({ searchParams }: PageProps<"/crm">) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold">{admin ? "CRM dos closers" : "Meu CRM"}</h1>
-          <Link href="/novo-lead" className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">
+          <Link href="/crm/novo-lead" className="rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-power">
             + Novo lead
           </Link>
-          <Link href="/novo-cliente" className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
+          <Link href="/crm/novo-cliente" className="rounded-lg bg-power px-3 py-1.5 text-sm font-semibold hover:brightness-125">
             + Novo cliente
           </Link>
         </div>

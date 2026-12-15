@@ -72,7 +72,11 @@ function itemAtual(itens: ItemMenu[], pagina: string) {
   // A página de um estrategista é o segundo nível da visão geral; a página de
   // um lançamento também fica debaixo dela.
   const visao = itens.some((i) => i.href === VISAO_LANCAMENTOS) ? VISAO_LANCAMENTOS : "/";
-  const caminho = pagina.replace(/^\/(estrategistas|lancamentos)\/.+/, visao);
+  // Novo lead e Novo cliente moram dentro do CRM; a SDR chega neles por Minhas calls.
+  const daSdr = !itens.some((i) => i.href === "/crm") && itens.some((i) => i.href === "/prospeccao/calls");
+  const caminho = pagina
+    .replace(/^\/(estrategistas|lancamentos)\/.+/, visao)
+    .replace(/^\/crm\/novo-(lead|cliente)$/, daSdr ? "/prospeccao/calls" : "/crm");
   return itens
     .filter((item) =>
       item.href === "/" ? caminho === "/" : caminho.startsWith(item.href),

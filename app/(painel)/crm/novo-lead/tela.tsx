@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hoje } from "@/lib/datas";
 import { obterSessao } from "@/lib/sessao";
-import { equipeDeVendas } from "../dados-vendas";
+import { equipeDeVendas } from "../../dados-vendas";
 import { FormNovoLead, type Modo, type OfertaDoForm } from "./formulario";
 
 // Novo lead e Novo cliente (Ricardo, 14/12/2026): SDR, closer e admin cadastram
