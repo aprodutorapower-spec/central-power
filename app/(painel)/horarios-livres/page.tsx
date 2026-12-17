@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
+import { DIAS_DA_AGENDA } from "@/lib/agenda-closers";
 import { diaDe, hoje, somarDias } from "@/lib/datas";
 import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
-import { equipeDeVendas } from "../dados-vendas";
+import { equipeDeVendas, horariosDaAgenda } from "../dados-vendas";
 
 // Horários livres dos closers (pedido do Ricardo, 07/12/2026): só para ver,
 // todos os closers por padrão, com filtro por closer. Mesma fonte da tela de
@@ -26,29 +26,32 @@ export default async function HorariosLivresPage({
   if (perfil?.papel !== "sdr" && perfil?.papel !== "admin") redirect("/");
   const params = await searchParams;
   const dia = hoje();
-  const fim = somarDias(dia, DIAS_DA_AGENDA - 1);
   await atualizarAgendas();
 
   const [{ pessoas }, { data }] = await Promise.all([
     equipeDeVendas(supabase, perfil.papel === "admin"),
-    supabase.rpc("horarios", { p_de: dia, p_ate: fim }),
+    horariosDaAgenda(supabase, dia),
   ]);
   const closers = pessoas.filter((p) => p.papel === "closer" && p.ativo !== false);
   const closer = typeof params.closer === "string" && closers.some((c) => c.id === params.closer) ? params.closer : "";
-  const livres = ((data ?? []) as Horario[]).filter((h) => h.situacao === "livre" && (!closer || h.closer_id === closer));
+  const livres = (data ?? []).filter((h) => h.situacao === "livre" && (!closer || h.closer_id === closer));
 
   // Visual da página de agendamento do Google (pedido do Ricardo, 08/12/2026):
   // uma coluna por dia, sete dias por vez, horários em botões redondos.
   const dias = Array.from({ length: DIAS_DA_AGENDA }, (_, i) => somarDias(dia, i));
-  const semanas = [dias.slice(0, 7), dias.slice(7, 14)];
-  const semana = params.semana === "2" ? 1 : 0;
+  const semanas = Array.from({ length: DIAS_DA_AGENDA / 7 }, (_, i) => dias.slice(i * 7, i * 7 + 7));
+  const ultimaSemana = semanas.length - 1;
+  // No endereço a conta começa em 1 (?semana=2 é a próxima).
+  const pedida = Math.trunc(Number(params.semana)) - 1;
+  const semana = pedida > 0 ? Math.min(pedida, ultimaSemana) : 0;
   const nomeDe = new Map(closers.map((c) => [c.id, c.nome]));
 
   const link = (mudar: { closer?: string; semana?: number }) => {
     const q = new URLSearchParams();
     const c = mudar.closer ?? closer;
     if (c) q.set("closer", c);
-    if ((mudar.semana ?? semana) === 1) q.set("semana", "2");
+    const s = mudar.semana ?? semana;
+    if (s > 0) q.set("semana", String(s + 1));
     const texto = q.toString();
     return texto ? `/horarios-livres?${texto}` : "/horarios-livres";
   };
@@ -91,7 +94,7 @@ export default async function HorariosLivresPage({
 
       <div className="mt-5 flex items-center gap-2">
         <Link
-          href={link({ semana: 0 })}
+          href={link({ semana: Math.max(0, semana - 1) })}
           aria-label="Semana anterior"
           aria-disabled={semana === 0}
           className={`flex size-9 items-center justify-center rounded-full border border-borda text-lg ${
@@ -101,11 +104,11 @@ export default async function HorariosLivresPage({
           ‹
         </Link>
         <Link
-          href={link({ semana: 1 })}
+          href={link({ semana: Math.min(ultimaSemana, semana + 1) })}
           aria-label="Próxima semana"
-          aria-disabled={semana === 1}
+          aria-disabled={semana === ultimaSemana}
           className={`flex size-9 items-center justify-center rounded-full border border-borda text-lg ${
-            semana === 1 ? "pointer-events-none opacity-30" : "hover:border-power"
+            semana === ultimaSemana ? "pointer-events-none opacity-30" : "hover:border-power"
           }`}
         >
           ›

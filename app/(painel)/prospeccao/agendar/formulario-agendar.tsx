@@ -20,6 +20,7 @@ const CAMPO =
 const ROTULO = "mb-1 block text-sm text-apagado";
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+const diaMes = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
 const horaDe = (instante: string) => formatarQuando(instante).split(", ")[1];
 
 type Props = {
@@ -55,6 +56,13 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
   const visiveis = horarios.filter((h) => (!filtro || h.closer_id === filtro) && nomes[h.closer_id]);
   const sugestao = sugerirHorario(visiveis, nomes);
   const dias = Array.from({ length: DIAS_DA_AGENDA }, (_, i) => somarDias(hoje, i));
+  // Sete dias por vez; mudar de semana já cai no primeiro dia com horário livre.
+  const semana = Math.max(0, Math.floor(dias.indexOf(dia) / 7));
+  const diasDaSemana = dias.slice(semana * 7, semana * 7 + 7);
+  const irParaSemana = (s: number) => {
+    const alvo = dias.slice(s * 7, s * 7 + 7);
+    setDia(alvo.find((d) => livresNoDia(d) > 0) ?? alvo[0]);
+  };
   const doDia = visiveis.filter((h) => diaDe(h.inicio) === dia && h.situacao !== "passou");
   const livresNoDia = (d: string) =>
     visiveis.filter((h) => diaDe(h.inicio) === d && (h.situacao === "livre")).length;
@@ -180,14 +188,37 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
             </div>
           ) : (
             <p className="rounded-lg bg-cartao-2 px-3 py-2 text-sm text-apagado">
-              Nenhum horário livre nas próximas duas semanas.
+              Nenhum horário livre nas próximas sete semanas.
             </p>
           )}
 
           <div>
             <span className={ROTULO}>Dia</span>
+            <div className="mb-2 flex items-center gap-2">
+              <button
+                type="button"
+                aria-label="Semana anterior"
+                disabled={semana === 0}
+                onClick={() => irParaSemana(semana - 1)}
+                className="toque-livre flex size-11 items-center justify-center rounded-full border border-borda text-lg hover:border-power disabled:opacity-30"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                aria-label="Próxima semana"
+                disabled={(semana + 1) * 7 >= dias.length}
+                onClick={() => irParaSemana(semana + 1)}
+                className="toque-livre flex size-11 items-center justify-center rounded-full border border-borda text-lg hover:border-power disabled:opacity-30"
+              >
+                ›
+              </button>
+              <span className="text-sm font-semibold tabular-nums">
+                {diaMes(diasDaSemana[0])} a {diaMes(diasDaSemana[diasDaSemana.length - 1])}
+              </span>
+            </div>
             <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-              {dias.map((d) => {
+              {diasDaSemana.map((d) => {
                 const livres = livresNoDia(d);
                 return (
                   <button
@@ -201,7 +232,7 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
                   >
                     <span className="text-xs">{d === hoje ? "Hoje" : SEMANA[new Date(`${d}T12:00:00Z`).getUTCDay()]}</span>
                     <span>
-                      {d.slice(8)}/{d.slice(5, 7)}
+                      {diaMes(d)}
                     </span>
                     <span className="text-[10px] font-normal">{livres} livres</span>
                   </button>

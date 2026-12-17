@@ -13,9 +13,10 @@ export const TITULO_BLOQUEIO = "Bloqueado";
 // Sem código, a call vira Realizada 2 horas depois do fim.
 export const HORAS_PARA_REALIZADA = 2;
 // Janela lida da agenda: alguns dias para trás (para o "#" e a Realizada) e
-// duas semanas para a frente (o que a SDR enxerga).
+// um dia além do que a SDR enxerga (DIAS_DA_AGENDA): dia fora da leitura
+// apareceria livre mesmo com compromisso.
 export const DIAS_LIDOS_ANTES = 3;
-export const DIAS_LIDOS_DEPOIS = 15;
+export const DIAS_LIDOS_DEPOIS = 50;
 // Quem abre a agenda relê o Google se a leitura tem mais de 1 minuto.
 export const MINUTOS_LEITURA_VALE = 1;
 

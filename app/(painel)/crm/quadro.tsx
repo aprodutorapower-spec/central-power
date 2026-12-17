@@ -489,7 +489,7 @@ function FormRemarcar({ lead, closer }: { lead: string; closer: string }) {
       ) : erroLista ? (
         <p className="mt-3 text-sm text-power-claro">{erroLista}</p>
       ) : porDia.size === 0 ? (
-        <p className="mt-3 text-sm text-apagado">Nenhum horário livre nos próximos 14 dias.</p>
+        <p className="mt-3 text-sm text-apagado">Nenhum horário livre nas próximas sete semanas.</p>
       ) : (
         <form action={enviar} className="mt-3 space-y-3">
           <input type="hidden" name="lead" value={lead} />

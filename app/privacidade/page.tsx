@@ -23,7 +23,7 @@ export default function PrivacidadePage() {
         da agenda principal. Com ela, a Central:
       </p>
       <ul className="mt-2 list-disc space-y-1 pl-5">
-        <li>lê os eventos das próximas duas semanas (e dos últimos três dias) para saber quais horários estão livres;</li>
+        <li>lê os eventos das próximas sete semanas (e dos últimos três dias) para saber quais horários estão livres;</li>
         <li>cria, muda e apaga os eventos das calls marcadas pela equipe, com o link do Google Meet;</li>
         <li>cria e apaga os eventos de bloqueio que o próprio closer pede na Central.</li>
       </ul>

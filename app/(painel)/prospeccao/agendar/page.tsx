@@ -1,11 +1,10 @@
 import { redirect } from "next/navigation";
-import { DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
-import { hoje, somarDias } from "@/lib/datas";
+import { hoje } from "@/lib/datas";
 import { lidaHa } from "@/lib/google-regras";
 import { atualizarAgendas } from "@/lib/google-sincronia";
 import { obterSessao } from "@/lib/sessao";
 import { formatarQuando, NOME_STATUS, type StatusLead } from "@/lib/vendas";
-import { diasAtras, equipeDeVendas } from "../../dados-vendas";
+import { diasAtras, equipeDeVendas, horariosDaAgenda } from "../../dados-vendas";
 import { FormularioAgendar, LiberarHorario } from "./formulario-agendar";
 
 // Agendar call: lead novo, lead que voltou para marcar (?lead=), remarcação a
@@ -33,7 +32,7 @@ export default async function AgendarPage({ searchParams }: PageProps<"/prospecc
           .eq("sdr_id", perfil.id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
-    supabase.rpc("horarios", { p_de: dia, p_ate: somarDias(dia, DIAS_DA_AGENDA - 1) }),
+    horariosDaAgenda(supabase, dia),
     reservaId
       ? supabase
           .from("reservas")
@@ -79,7 +78,7 @@ export default async function AgendarPage({ searchParams }: PageProps<"/prospecc
       ) : (
         <FormularioAgendar
           closers={closers}
-          horarios={(horarios ?? []) as Horario[]}
+          horarios={horarios ?? []}
           hoje={dia}
           lead={lead ? { id: lead.id } : null}
           remarcar={remarcar && lead?.status === "agendado"}

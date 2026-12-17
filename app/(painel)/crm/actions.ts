@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
-import { hoje, somarDias } from "@/lib/datas";
+import { hoje } from "@/lib/datas";
 import { atualizarAgendas, refletirCall } from "@/lib/google-sincronia";
 import { usuarioDoInstagram } from "@/lib/instagram";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro, numeroBR, textoDoEvento } from "@/lib/vendas";
-import { equipeDeVendas } from "../dados-vendas";
+import { equipeDeVendas, horariosDaAgenda } from "../dados-vendas";
 
 export type Resultado = { erro?: string; ok?: string };
 
@@ -151,7 +150,7 @@ export async function historicoDoLead(lead: string): Promise<LinhaDoHistorico[]>
 }
 
 // Remarcar pelo closer (Ricardo, 11/12/2026): horários livres da agenda do
-// closer da call nos próximos 14 dias, lidos da mesma fonte da tela da SDR.
+// closer da call nas próximas sete semanas, lidos da mesma fonte da tela da SDR.
 export async function horariosParaRemarcar(lead: string): Promise<{ erro?: string; horarios?: string[] }> {
   const sessao = await doQuadro();
   if (!sessao) return { erro: "Sem permissão." };
@@ -164,10 +163,10 @@ export async function horariosParaRemarcar(lead: string): Promise<{ erro?: strin
   // Compromisso novo no Google ocupa o horário: lê a agenda antes de mostrar.
   await atualizarAgendas([call.closer_id], 0.5);
   const dia = hoje();
-  const { data, error } = await sessao.supabase.rpc("horarios", { p_de: dia, p_ate: somarDias(dia, DIAS_DA_AGENDA) });
+  const { data, error } = await horariosDaAgenda(sessao.supabase, dia);
   if (error) return { erro: mensagemDeErro(error) };
   return {
-    horarios: ((data ?? []) as Horario[])
+    horarios: (data ?? [])
       .filter((h) => h.closer_id === call.closer_id && h.situacao === "livre")
       .map((h) => h.inicio)
       .sort(),

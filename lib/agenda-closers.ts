@@ -4,6 +4,7 @@
 // Os números estão repetidos na migration (mudar nos dois).
 //
 // Imports com ".ts" porque os testes rodam no Node puro (npm test).
+import { somarDias } from "./datas.ts";
 import { formatarQuando } from "./vendas.ts";
 
 export const DURACAO_PADRAO = 45;
@@ -15,8 +16,20 @@ export const FAIXA_PADRAO = { inicio: "09:00", fim: "19:00" };
 export const RESERVA_MINUTOS = [15, 30, 60, 120] as const;
 export const RESERVA_PADRAO = 30;
 export const MAXIMO_RESERVAS = 3;
-// A SDR vê até duas semanas (o banco aceita no máximo 15 dias por consulta).
-export const DIAS_DA_AGENDA = 14;
+// A SDR vê sete semanas para a frente, sempre a partir de hoje (Ricardo,
+// 17/12/2026: com duas semanas, janeiro não aparecia). A leitura da Google Agenda
+// (DIAS_LIDOS_DEPOIS em google-regras.ts) precisa ir além disso.
+export const DIAS_DA_AGENDA = 49;
+// O banco aceita no máximo 15 dias por consulta e devolve até 1.000 linhas:
+// período maior é lido em blocos.
+export const DIAS_POR_CONSULTA = 14;
+
+export function blocosDeDias(de: string, dias: number) {
+  const blocos: { de: string; ate: string }[] = [];
+  for (let i = 0; i < dias; i += DIAS_POR_CONSULTA)
+    blocos.push({ de: somarDias(de, i), ate: somarDias(de, Math.min(i + DIAS_POR_CONSULTA, dias) - 1) });
+  return blocos;
+}
 
 export const DIAS_SEMANA = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 

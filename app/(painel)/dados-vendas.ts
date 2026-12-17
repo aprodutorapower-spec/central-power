@@ -1,4 +1,5 @@
 // Leituras comuns às telas de venda das parcerias (SDR, closer e admin).
+import { blocosDeDias, DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
 import type { obterSessao } from "@/lib/sessao";
 
 type Supabase = Awaited<ReturnType<typeof obterSessao>>["supabase"];
@@ -20,6 +21,16 @@ export async function equipeDeVendas(supabase: Supabase, admin: boolean) {
   }));
   const nomes = Object.fromEntries(pessoas.map((p) => [p.id, p.nome]));
   return { pessoas, nomes };
+}
+
+// Horários dos closers de hoje até o fim da janela (DIAS_DA_AGENDA), em blocos
+// que o banco aceita. Se um bloco falhar, devolve o erro em vez de meia agenda.
+export async function horariosDaAgenda(supabase: Supabase, de: string) {
+  const partes = await Promise.all(
+    blocosDeDias(de, DIAS_DA_AGENDA).map((b) => supabase.rpc("horarios", { p_de: b.de, p_ate: b.ate })),
+  );
+  const error = partes.find((p) => p.error)?.error ?? null;
+  return { data: error ? null : partes.flatMap((p) => (p.data ?? []) as Horario[]), error };
 }
 
 export type LeadLido = {

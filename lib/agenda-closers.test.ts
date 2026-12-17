@@ -1,7 +1,8 @@
 // Testes da agenda das closers. Rodar com: npm test
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { horariosDaFaixa, juntarFaixas, sugerirHorario, tempoRestante, type Horario } from "./agenda-closers.ts";
+import { DIAS_LIDOS_DEPOIS } from "./google-regras.ts";
+import { blocosDeDias, DIAS_DA_AGENDA, horariosDaFaixa, juntarFaixas, sugerirHorario, tempoRestante, type Horario } from "./agenda-closers.ts";
 
 test("faixas que se encostam ou se sobrepõem viram uma", () => {
   assert.deepEqual(
@@ -59,4 +60,16 @@ test("tempo que falta para a reserva vencer", () => {
   assert.equal(tempoRestante("2026-12-07T15:12:00Z", agora), "vence em 12 min");
   assert.equal(tempoRestante("2026-12-07T16:30:00Z", agora), "vence em 1h 30 min");
   assert.equal(tempoRestante("2026-12-07T14:59:00Z", agora), "venceu");
+});
+
+test("janela da agenda: blocos sem buraco nem repetição, dentro do que o banco aceita", () => {
+  const blocos = blocosDeDias("2026-12-17", DIAS_DA_AGENDA);
+  assert.deepEqual(blocos[0], { de: "2026-12-17", ate: "2026-12-30" });
+  assert.deepEqual(blocos[1], { de: "2026-12-31", ate: "2027-01-13" });
+  assert.deepEqual(blocos.at(-1), { de: "2027-01-28", ate: "2027-02-03" });
+});
+
+test("a Google Agenda é lida além do último dia que a SDR vê", () => {
+  assert.ok(DIAS_LIDOS_DEPOIS > DIAS_DA_AGENDA);
+  assert.equal(DIAS_DA_AGENDA % 7, 0);
 });
