@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
+import { SEM_CORRECAO } from "@/lib/instagram";
 import {
   ehVendaCheia,
   ENTRADA_COMO,
@@ -13,6 +14,7 @@ import {
   textoDaCondicao,
   totalDaCondicao,
 } from "@/lib/vendas";
+import { CampoInstagram } from "../../instagram";
 import { lancarLead, type Resultado } from "./actions";
 
 type Pessoa = { id: string; nome: string };
@@ -140,19 +142,19 @@ function Formulario({
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
             <span className={ROTULO}>Nome *</span>
-            <input name="nome" required maxLength={120} className={CAMPO} />
+            <input name="nome" required maxLength={120} {...SEM_CORRECAO} className={CAMPO} />
           </label>
           <label>
             <span className={ROTULO}>WhatsApp *</span>
-            <input name="whatsapp" required maxLength={30} inputMode="tel" className={CAMPO} />
+            <input name="whatsapp" required maxLength={30} inputMode="tel" autoComplete="off" className={CAMPO} />
           </label>
           <label>
             <span className={ROTULO}>Instagram</span>
-            <input name="instagram" maxLength={60} placeholder="@perfil" className={CAMPO} />
+            <CampoInstagram />
           </label>
           <label>
             <span className={ROTULO}>E-mail</span>
-            <input name="email" type="email" maxLength={120} className={CAMPO} />
+            <input name="email" type="email" maxLength={120} {...SEM_CORRECAO} className={CAMPO} />
           </label>
           <label>
             <span className={ROTULO}>Como chegou *</span>

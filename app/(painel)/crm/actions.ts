@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { DIAS_DA_AGENDA, type Horario } from "@/lib/agenda-closers";
 import { hoje, somarDias } from "@/lib/datas";
 import { atualizarAgendas, refletirCall } from "@/lib/google-sincronia";
+import { usuarioDoInstagram } from "@/lib/instagram";
 import { obterSessao } from "@/lib/sessao";
 import { mensagemDeErro, numeroBR, textoDoEvento } from "@/lib/vendas";
 import { equipeDeVendas } from "../dados-vendas";
@@ -113,7 +114,7 @@ export async function salvarFicha(_anterior: Resultado, f: FormData): Promise<Re
     p_lead: texto(f, "lead"),
     p_nome: texto(f, "nome"),
     p_whatsapp: texto(f, "whatsapp"),
-    p_instagram: texto(f, "instagram"),
+    p_instagram: usuarioDoInstagram(texto(f, "instagram")),
     p_email: "",
     p_proposta: numeroBR(texto(f, "proposta")),
     p_obs_closer: texto(f, "obs_closer"),

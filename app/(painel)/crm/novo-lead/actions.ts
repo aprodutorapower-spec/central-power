@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { refletirCall } from "@/lib/google-sincronia";
+import { usuarioDoInstagram } from "@/lib/instagram";
 import { obterSessao } from "@/lib/sessao";
 import { instanteDeBrasilia, mensagemDeErro, numeroBR } from "@/lib/vendas";
 
@@ -27,7 +28,7 @@ export async function lancarLead(_anterior: Resultado, f: FormData): Promise<Res
   const { data: lead, error } = await supabase.rpc("lancar_lead", {
     p_nome: texto(f, "nome"),
     p_whatsapp: texto(f, "whatsapp"),
-    p_instagram: texto(f, "instagram"),
+    p_instagram: usuarioDoInstagram(texto(f, "instagram")),
     p_email: texto(f, "email"),
     p_origem: texto(f, "origem"),
     p_perfil: texto(f, "perfil"),

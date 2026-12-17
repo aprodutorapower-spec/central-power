@@ -1,4 +1,5 @@
 import { formatarData } from "@/lib/datas";
+import { perfilDoInstagram } from "@/lib/instagram";
 import { formatarQuando, nomeDaOrigem, reais } from "@/lib/vendas";
 import type { Cabecalho } from "./dados";
 
@@ -8,7 +9,7 @@ export function linhasDoCliente(c: Cabecalho): [string, string][] {
   const parcelas = Number(v.parcelas ?? 0);
   const linhas: [string, string][] = [
     ["WhatsApp", c.whatsapp || "—"],
-    ["Instagram", c.instagram ? `@${c.instagram.replace(/^@/, "")}` : "—"],
+    ["Instagram", perfilDoInstagram(c.instagram)?.texto ?? "—"],
     ["E-mail", c.email || "—"],
     ["Titular", c.titular ?? "Sem estrategista"],
     ["Apoio", c.apoio ?? "—"],

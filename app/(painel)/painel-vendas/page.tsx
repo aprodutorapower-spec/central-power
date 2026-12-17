@@ -20,6 +20,7 @@ import type { Motivo, Toque } from "@/lib/relatorios";
 import { obterSessao } from "@/lib/sessao";
 import { NOME_STATUS, type StatusLead } from "@/lib/vendas";
 import { equipeDeVendas } from "../dados-vendas";
+import { LinkInstagram } from "../instagram";
 import { BotaoCopiar } from "../interacoes";
 
 // Painel de vendas do admin (Ricardo, 10/12/2026, a partir do painel das
@@ -154,7 +155,12 @@ export default async function PainelDeVendasPage({ searchParams }: { searchParam
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">
                     {lead.nome}
-                    {lead.instagram ? <span className="font-normal text-apagado"> · {lead.instagram}</span> : null}
+                    {lead.instagram ? (
+                      <span className="font-normal text-apagado">
+                        {" · "}
+                        <LinkInstagram valor={lead.instagram} />
+                      </span>
+                    ) : null}
                   </p>
                   <p className="text-sm text-apagado">
                     Seller {nome(lead.sdr_id)} · Closer {nome(lead.closer_id)}
@@ -501,7 +507,7 @@ export default async function PainelDeVendasPage({ searchParams }: { searchParam
                   {d.lista.map(({ lead, status }) => (
                     <li key={lead.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
                       <span className="min-w-0 truncate">
-                        {lead.instagram || lead.nome}
+                        {lead.instagram ? <LinkInstagram valor={lead.instagram} /> : lead.nome}
                         {lead.instagram ? <span className="text-apagado"> · {lead.nome}</span> : null}
                       </span>
                       <span className="shrink-0 text-xs text-apagado tabular-nums">

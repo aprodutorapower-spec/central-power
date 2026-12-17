@@ -230,6 +230,10 @@ Pauta automática da call de sexta, integrações, lançamentos perpétuos, dom�
 - Mudar o dia da venda anda junto `parcerias.inicio` e os prazos de `parceria_entregas` e `parceria_passos` (tudo conta do D0).
 - Venda com mais de 30 dias sai do quadro: `/crm?lead=<id>` abre a ficha direto, e a aba "Cliente e venda" da ficha do cliente de parceria tem "Editar venda no CRM" (só admin).
 
+## Instagram do lead e nada de correção (Ricardo, 17/12/2026)
+- Pedido: "NÃO corrija o que ele escrever, muitas vezes sobrenomes e @ são diferentes mesmo". Quem trocava o texto era o corretor do teclado ou do navegador, não a Central: os campos de dados do lead (nome, e-mail, observação, Instagram) levam `SEM_CORRECAO` (`lib/instagram.ts`). Campo novo com nome de pessoa ou usuário leva também.
+- Instagram: `CampoInstagram` (`app/(painel)/instagram.tsx`) mostra `www.instagram.com/` fixo e a SDR digita só o que vem depois (o @ ou um link colado viram só o usuário). No banco fica só o usuário; toda tela, o quadro NOVA CALL AGENDADA, o dossiê e o evento do Google mostram o endereço completo (`perfilDoInstagram` / `LinkInstagram`). Os leads antigos foram padronizados no mesmo dia; texto com espaço ou acento não é usuário válido e aparece sem link.
+
 ## Dossiê do cliente (Ricardo, 15/12/2026)
 - Pedido: a "página de insumos" do playbook (D8) vira um documento geral do cliente dentro da Central, com campos padrão e campos livres (anotações, links, acessos), exportável em PDF e "bem ao alcance de todos" (closer, SDR, admin) para ninguém pedir informação a outro. Ele escolheu o nome **Dossiê**.
 - Base: "Página de Insumos (modelo)" do Marco. Perguntas P01 a P23 (seções A a H; D a H são sugeridas) e os 8 campos da síntese ficam em `lib/dossie.ts` (testado); o banco guarda só as respostas (migration `20261224000001`): `dossies` (ficha e síntese), `dossie_respostas` (status, fonte, usos, resposta organizada, trechos literais, observações, follow-up e situação, transcrição; pergunta extra guarda o texto e ganha o próximo número livre, P24…), `dossie_fontes` (F1, F2…), `dossie_notas` (campos livres) e `dossie_acessos`.

@@ -4,6 +4,7 @@
 //
 // Imports com ".ts" porque os testes rodam no Node puro (npm test).
 import { somarDias } from "./datas.ts";
+import { perfilDoInstagram } from "./instagram.ts";
 
 export const ANTECEDENCIA_MINUTOS = 120;
 export const LIMITE_AGENDAMENTOS_HORA = 30;
@@ -341,7 +342,7 @@ export function textoNovaCall(c: {
     "NOVA CALL AGENDADA",
     "",
     `Nome: ${c.nome}`,
-    `Instagram: ${c.instagram ?? ""}`,
+    `Instagram: ${perfilDoInstagram(c.instagram)?.texto ?? ""}`,
     `Email: ${c.email ?? ""}`,
     `Número: ${c.whatsapp}`,
     `Como chegou: ${c.origem ? nomeDaOrigem(c.origem) : ""}`,

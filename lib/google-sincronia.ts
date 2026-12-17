@@ -7,6 +7,7 @@
 // Vale a mudança mais recente (regras em google-regras.ts, testadas).
 // Roda pela rotina de 15 em 15 minutos, quando alguém abre a agenda e depois
 // de cada ação que mexe numa call.
+import { perfilDoInstagram } from "./instagram";
 import { criarClienteAdmin } from "./supabase/admin";
 import {
   acessoDe,
@@ -234,10 +235,11 @@ async function refletir(ctx: Contexto, call: Call, conhecido?: Evento) {
     const acesso = await ctx.acesso(call.closer_id);
     if (!acesso) return;
     const { closer, sdr, duracao } = await nomeEDuracao(admin, call.closer_id, call.sdr_id);
+    const instagram = perfilDoInstagram(call.instagram);
     const linhas = [
       "Call de parceria da Power, marcada pela Central Power.",
       `WhatsApp do lead: ${call.whatsapp}`,
-      ...(call.instagram ? [`Instagram: ${call.instagram}`] : []),
+      ...(instagram ? [`Instagram: ${instagram.url ?? instagram.texto}`] : []),
       ...(sdr ? [`Agendada por: ${sdr}`] : []),
       ...(call.observacao ? [`Observação da SDR: ${call.observacao}`] : []),
       "",

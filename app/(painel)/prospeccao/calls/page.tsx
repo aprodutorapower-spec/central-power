@@ -11,6 +11,7 @@ import {
   textoNovaCall,
   voltouParaMarcar,
 } from "@/lib/vendas";
+import { LinkInstagram } from "../../instagram";
 import { BotaoCopiar } from "../../interacoes";
 import { CAMPOS_LEAD, diasAtras, equipeDeVendas, type LeadLido } from "../../dados-vendas";
 import { tempoRestante } from "@/lib/agenda-closers";
@@ -279,7 +280,12 @@ function Linha({
             <a href={linkDoWhatsapp(lead.whatsapp)} className="hover:text-texto" target="_blank" rel="noreferrer">
               {lead.whatsapp}
             </a>
-            {lead.instagram ? ` · ${lead.instagram}` : ""}
+            {lead.instagram ? (
+              <>
+                {" · "}
+                <LinkInstagram valor={lead.instagram} />
+              </>
+            ) : null}
           </p>
         </div>
         <p className={`text-sm ${destaque ? "text-atencao" : "text-apagado"}`}>{detalhe}</p>

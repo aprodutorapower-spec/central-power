@@ -21,6 +21,7 @@ import {
   reais,
   textoDoEvento,
 } from "@/lib/vendas";
+import { LinkInstagram } from "../../instagram";
 import { BotaoCopiar } from "../../interacoes";
 import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, estrategistasAtivos, nomeDoCliente, type ClienteLido, type IndicacaoLida, type PassoLido } from "../dados";
 import {
@@ -569,18 +570,7 @@ function AbaVenda({ lead, nomes, admin }: { lead: LeadFicha | null; nomes: Recor
           )}
         </Linha>
         <Linha rotulo="Instagram">
-          {lead.instagram ? (
-            <a
-              href={`https://instagram.com/${lead.instagram.replace(/^@/, "")}`}
-              target="_blank"
-              rel="noreferrer"
-              className="underline decoration-power underline-offset-4"
-            >
-              @{lead.instagram.replace(/^@/, "")}
-            </a>
-          ) : (
-            "—"
-          )}
+          {lead.instagram ? <LinkInstagram valor={lead.instagram} /> : "—"}
         </Linha>
         <Linha rotulo="E-mail">{texto(lead.email)}</Linha>
       </Bloco>

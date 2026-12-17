@@ -112,7 +112,7 @@ test("quadro de nova call agendada", () => {
   };
   assert.equal(
     textoNovaCall(base),
-    "NOVA CALL AGENDADA\n\nNome: Ana Teste\nInstagram: @anateste\nEmail:\nNúmero: 11999990000\nComo chegou: Seguidor do Instagram\n\nSeller: Bia\nPerfil: Eusouomac\n\nCloser: Kiko\nData e horário: Qui 10/12, 14:00 (horário de Brasília)",
+    "NOVA CALL AGENDADA\n\nNome: Ana Teste\nInstagram: www.instagram.com/anateste\nEmail:\nNúmero: 11999990000\nComo chegou: Seguidor do Instagram\n\nSeller: Bia\nPerfil: Eusouomac\n\nCloser: Kiko\nData e horário: Qui 10/12, 14:00 (horário de Brasília)",
   );
   const completo = textoNovaCall({ ...base, meet_link: "https://meet.google.com/abc", observacao: " quer parcelar " });
   assert.ok(completo.endsWith("\nLink da call: https://meet.google.com/abc\nObservação: quer parcelar"));

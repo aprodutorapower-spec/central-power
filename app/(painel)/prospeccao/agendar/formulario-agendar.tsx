@@ -9,7 +9,9 @@ import {
   type Horario,
 } from "@/lib/agenda-closers";
 import { diaDe, somarDias } from "@/lib/datas";
+import { SEM_CORRECAO } from "@/lib/instagram";
 import { formatarQuando, ORIGENS, PERFIS_ORIGEM, retomarPadrao } from "@/lib/vendas";
+import { CampoInstagram } from "../../instagram";
 import { agendar, liberarHorario, reservar, type Resultado } from "../calls-actions";
 
 const VAZIO: Resultado = {};
@@ -75,19 +77,19 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
           <div className="grid gap-3 sm:grid-cols-2">
             <label>
               <span className={ROTULO}>Nome *</span>
-              <input name="nome" required defaultValue={reserva?.nome} className={CAMPO} />
+              <input name="nome" required {...SEM_CORRECAO} defaultValue={reserva?.nome} className={CAMPO} />
             </label>
             <label>
               <span className={ROTULO}>WhatsApp *</span>
-              <input name="whatsapp" required inputMode="tel" defaultValue={reserva?.whatsapp} className={CAMPO} />
+              <input name="whatsapp" required inputMode="tel" autoComplete="off" defaultValue={reserva?.whatsapp} className={CAMPO} />
             </label>
             <label>
               <span className={ROTULO}>Instagram</span>
-              <input name="instagram" placeholder="@" className={CAMPO} />
+              <CampoInstagram />
             </label>
             <label>
               <span className={ROTULO}>E-mail (recebe o convite da call)</span>
-              <input name="email" type="email" className={CAMPO} />
+              <input name="email" type="email" {...SEM_CORRECAO} className={CAMPO} />
             </label>
             <label>
               <span className={ROTULO}>Origem</span>
@@ -113,7 +115,7 @@ export function FormularioAgendar({ closers, horarios, hoje, lead, remarcar, res
           </div>
           <label className="block">
             <span className={ROTULO}>Observação</span>
-            <textarea name="observacao" rows={2} className={CAMPO} />
+            <textarea name="observacao" rows={2} {...SEM_CORRECAO} className={CAMPO} />
           </label>
         </section>
       ) : remarcar ? (

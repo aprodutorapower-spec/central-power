@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { diaDe } from "@/lib/datas";
+import { SEM_CORRECAO } from "@/lib/instagram";
 import {
   COLUNAS_CRM,
   ehVendaCheia,
@@ -19,6 +20,7 @@ import {
   type StatusLead,
 } from "@/lib/vendas";
 import type { LeadLido } from "../dados-vendas";
+import { CampoInstagram, LinkInstagram } from "../instagram";
 import {
   editarVenda,
   historicoDoLead,
@@ -268,7 +270,9 @@ export function Ficha({
           {lead.instagram ? (
             <>
               <dt className="text-apagado">Instagram</dt>
-              <dd>{lead.instagram}</dd>
+              <dd>
+                <LinkInstagram valor={lead.instagram} />
+              </dd>
             </>
           ) : null}
           {lead.email ? (
@@ -925,7 +929,7 @@ function FormFicha({ lead }: { lead: LeadDoQuadro }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label>
           <span className={ROTULO}>Nome</span>
-          <input name="nome" required defaultValue={lead.nome} className={CAMPO} />
+          <input name="nome" required {...SEM_CORRECAO} defaultValue={lead.nome} className={CAMPO} />
         </label>
         <label>
           <span className={ROTULO}>WhatsApp</span>
@@ -933,7 +937,7 @@ function FormFicha({ lead }: { lead: LeadDoQuadro }) {
         </label>
         <label>
           <span className={ROTULO}>Instagram</span>
-          <input name="instagram" defaultValue={lead.instagram} className={CAMPO} />
+          <CampoInstagram valor={lead.instagram} className="text-sm" />
         </label>
         <label>
           <span className={ROTULO}>Proposta (R$)</span>
