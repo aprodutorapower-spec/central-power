@@ -669,6 +669,8 @@ function textoDaParceria(e: EventoParceria, nomes: Record<string, string>) {
       return d.para ? `Apoio: ${nome(d.para)}` : "Apoio retirado";
     case "antigo":
       return `Cliente antigo adicionado para ${nome(d.estrategista_id)}`;
+    case "juntado":
+      return `Cadastro duplicado juntado a este cliente (a cópia estava com ${nome(d.estrategista_duplicado)})`;
     default:
       return e.tipo;
   }
