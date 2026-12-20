@@ -94,7 +94,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
     await Promise.all([
       supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", lead_id).maybeSingle(),
       supabase.rpc("pessoas_da_parceria", { p_parceria: id }),
-      supabase.from("rodizio_calls").select("id, mes, estrategista_id, status, dia").eq("parceria_id", id).order("mes"),
+      supabase.from("rodizio_calls").select("id, mes, estrategista_id, status, dia, marcada_para, realizada_em, gravacao").eq("parceria_id", id).order("mes"),
       supabase.from("lead_eventos").select("id, quem, tipo, de_status, para_status, detalhe, criado_em").eq("lead_id", lead_id),
       supabase.from("parceria_eventos").select("id, quem, tipo, detalhe, criado_em").eq("parceria_id", id),
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
@@ -121,7 +121,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   const lead = leadBruto as LeadFicha | null;
   const gente = (pessoas ?? []) as { id: string; nome: string; papel: string; ativo: boolean }[];
   const nomes: Record<string, string> = Object.fromEntries(gente.map((p) => [p.id, p.nome]));
-  const rodizio = (rodizioBruto ?? []) as { id: string; mes: number; estrategista_id: string | null; status: string; dia: string | null }[];
+  const rodizio = (rodizioBruto ?? []) as { id: string; mes: number; estrategista_id: string | null; status: string; dia: string | null; marcada_para: string | null; realizada_em: string | null; gravacao: string | null }[];
   for (const p of (pessoasRodizio ?? []) as { id: string; nome: string }[]) nomes[p.id] ??= p.nome;
   const ativos = estrategistas ?? gente.filter((p) => p.papel === "estrategista" && p.ativo).map(({ id, nome }) => ({ id, nome }));
 
@@ -267,42 +267,6 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             ) : (
               <p className="mt-3 text-sm text-apagado">Nenhuma entrega no checklist.</p>
             )}
-          </section>
-
-          <section>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">Rodízio de calls</h2>
-              <Link href="/rodizio" className="text-sm text-apagado hover:text-power-claro">
-                Abrir o rodízio
-              </Link>
-            </div>
-            <p className="mt-1 text-sm text-apagado">
-              Do 4º ao 12º mês, o cliente faz call com estrategistas variados. Quem assume e marca a call feita é pela tela
-              Rodízio de calls.
-            </p>
-            <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
-              {MESES_DO_RODIZIO.map((m) => {
-                const janela = janelaDoMes(cliente.inicio, m);
-                const doMes = rodizio.filter((c) => c.mes === m);
-                return (
-                  <li key={m} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2">
-                    <span>
-                      Mês {m}{" "}
-                      <span className="text-apagado">
-                        · {formatarData(janela.de)} a {formatarData(janela.ate)}
-                      </span>
-                    </span>
-                    <span className={doMes.length ? "" : "text-apagado"}>
-                      {doMes.length
-                        ? doMes
-                            .map((c) => `${c.estrategista_id ? (nomes[c.estrategista_id] ?? "—") : "—"}${c.status === "feita" ? " ✓" : ""}`)
-                            .join(", ")
-                        : "ninguém ainda"}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
           </section>
 
           <section>
@@ -480,6 +444,63 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
                 );
               })}
             </ol>
+          </section>
+
+          <section>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Rodízio de calls</h2>
+              <Link href="/rodizio" className="text-sm text-apagado hover:text-power-claro">
+                Abrir o rodízio
+              </Link>
+            </div>
+            <p className="mt-1 text-sm text-apagado">
+              Depois da implementação, do 4º ao 12º mês, o cliente faz call com estrategistas variados. Quem assume marca o
+              dia e o horário e, depois, a gravação e o resumo, na tela Rodízio de calls.
+            </p>
+            <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+              {MESES_DO_RODIZIO.map((m) => {
+                const janela = janelaDoMes(cliente.inicio, m);
+                const doMes = rodizio.filter((c) => c.mes === m);
+                return (
+                  <li key={m} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2">
+                    <span>
+                      Mês {m}{" "}
+                      <span className="text-apagado">
+                        · {formatarData(janela.de)} a {formatarData(janela.ate)}
+                      </span>
+                    </span>
+                    <span className={`text-right ${doMes.length ? "" : "text-apagado"}`}>
+                      {doMes.length
+                        ? doMes.map((c) => (
+                            <span key={c.id} className="block">
+                              {c.estrategista_id ? (nomes[c.estrategista_id] ?? "—") : "—"}
+                              {c.status === "feita" ? (
+                                <>
+                                  <span className="text-ok"> ✓ </span>
+                                  <span className="text-apagado">{formatarQuando(c.realizada_em)}</span>
+                                  {c.gravacao ? (
+                                    <>
+                                      {" · "}
+                                      <a href={c.gravacao} target="_blank" rel="noreferrer" className="text-power-claro hover:underline">
+                                        gravação
+                                      </a>
+                                    </>
+                                  ) : null}
+                                </>
+                              ) : (
+                                <span className="text-apagado">
+                                  {" · "}
+                                  {c.marcada_para ? `marcada: ${formatarQuando(c.marcada_para)}` : "sem dia e horário"}
+                                </span>
+                              )}
+                            </span>
+                          ))
+                        : "ninguém ainda"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <section>
@@ -679,6 +700,18 @@ function textoDaParceria(e: EventoParceria, nomes: Record<string, string>) {
       return d.para ? `Apoio: ${nome(d.para)}` : "Apoio retirado";
     case "antigo":
       return `Cliente antigo adicionado para ${nome(d.estrategista_id)}`;
+    case "rodizio_assumiu":
+      return `Rodízio, mês ${String(d.mes)}: call com ${nome(d.estrategista_id)}`;
+    case "rodizio_marcou":
+      return `Rodízio, mês ${String(d.mes)}: call de ${nome(d.estrategista_id)} marcada para ${formatarQuando(String(d.quando))}${
+        d.antes ? ` (antes: ${formatarQuando(String(d.antes))})` : ""
+      }`;
+    case "rodizio_feita":
+      return `Rodízio, mês ${String(d.mes)}: call de ${nome(d.estrategista_id)} ${d.corrigiu ? "corrigida" : "feita"} em ${formatarQuando(String(d.quando))}${
+        d.indicacoes ? " · gerou 2+ indicações" : ""
+      } · gravação: ${String(d.gravacao ?? "")}`;
+    case "rodizio_tirou":
+      return `Rodízio, mês ${String(d.mes)}: ${nome(d.estrategista_id)} saiu da call${d.era_feita ? " (já estava feita)" : ""}`;
     case "juntado":
       return `Cadastro duplicado juntado a este cliente (a cópia estava com ${nome(d.estrategista_duplicado)})`;
     default:

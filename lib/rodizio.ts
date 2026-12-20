@@ -8,9 +8,14 @@
 // titular não faz o mês 4 e pode voltar no mês 5.
 // Comissão: R$ 50 por call feita, mais R$ 50 se a call gerou 2 ou mais
 // indicações (profissional liberal, com call agendada com eles).
-// As mesmas regras estão na migration 20261226000001 (mudar nos dois).
+// Documentação (Ricardo, 20/12/2026): depois de assumir, o estrategista marca o
+// dia e o horário combinados com o cliente; depois da call, registra quando ela
+// aconteceu, o link da gravação (aberto para todos) e o resumo. Cada passo vai
+// para o histórico do cliente.
+// As mesmas regras estão nas migrations 20261226000001 e 20261227000001 (mudar nos dois).
 
 import { formatarData, somarDias } from "./datas.ts";
+import { formatarQuando } from "./vendas.ts";
 
 export const MES_PRIMEIRA_CALL = 4;
 export const MES_ULTIMA_CALL = 12;
@@ -36,7 +41,22 @@ export type CallRodizio = {
   dia: string | null;
   indicacoes: boolean;
   assunto: string;
+  marcada_para: string | null;
+  realizada_em: string | null;
+  gravacao: string | null;
 };
+
+// Link da gravação: endereço completo da internet.
+export function gravacaoValida(link: string) {
+  return /^https?:\/\/\S+\.\S+/.test(link.trim());
+}
+
+// Hora "HH:MM" de um instante, no horário de Brasília.
+export function horaDe(instante: string) {
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    new Date(instante),
+  );
+}
 
 // Soma meses a uma data AAAA-MM-DD como o Postgres (date + interval):
 // 31/01 + 1 mês = 28/02 (ou 29/02).
@@ -118,9 +138,16 @@ export function motivoParaRecusar(c: {
 
 // O que precisa de atenção do admin num cliente.
 export type Alerta = { mes: number; texto: string };
-export function alertasDoCliente(c: { inicio: string; calls: CallRodizio[]; hoje: string }): Alerta[] {
+export function alertasDoCliente(c: { inicio: string; calls: CallRodizio[]; hoje: string; agora?: Date }): Alerta[] {
   const agora = mesAtual(c.inicio, c.hoje);
+  const instante = c.agora ?? new Date();
   const alertas: Alerta[] = [];
+  for (const x of c.calls) {
+    if (x.status !== "assumida" || x.mes < agora || x.mes > agora + 1) continue;
+    if (!x.marcada_para) alertas.push({ mes: x.mes, texto: `Mês ${x.mes}: call assumida sem dia e horário marcados.` });
+    else if (new Date(x.marcada_para) < instante)
+      alertas.push({ mes: x.mes, texto: `Mês ${x.mes}: a call de ${formatarQuando(x.marcada_para)} já passou e não foi registrada como feita.` });
+  }
   for (const mes of MESES_DO_RODIZIO) {
     if (mes > agora) break;
     const doMes = c.calls.filter((x) => x.mes === mes);
@@ -166,6 +193,9 @@ const ERROS: Record<string, string> = {
   RODIZIO_DIA_FUTURO: "A call não pode ter dia no futuro.",
   RODIZIO_FORA_DO_MES: "O dia da call precisa estar dentro do mês do cliente.",
   RODIZIO_JA_FEITA: "Essa call já foi feita: só o admin tira.",
+  RODIZIO_GRAVACAO: "Cole o link completo da gravação (começando com https://).",
+  RODIZIO_HORARIO_FUTURO: "A call feita não pode ter horário no futuro.",
+  RODIZIO_SEM_HORARIO: "Escolha o dia e o horário.",
 };
 export function erroDoRodizio(erro: { message?: string } | null | undefined) {
   const codigo = Object.keys(ERROS).find((c) => erro?.message?.includes(c));

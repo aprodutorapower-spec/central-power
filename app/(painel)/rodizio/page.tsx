@@ -22,7 +22,7 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
     supabase.rpc("rodizio_pessoas"),
     supabase
       .from("rodizio_calls")
-      .select("id, parceria_id, mes, estrategista_id, status, dia, indicacoes, assunto")
+      .select("id, parceria_id, mes, estrategista_id, status, dia, indicacoes, assunto, marcada_para, realizada_em, gravacao")
       .order("mes"),
   ]);
   const erro = clientes.error || pessoas.error || calls.error;
@@ -33,7 +33,9 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
       <p className="mt-1 max-w-3xl text-sm text-apagado">
         Do 4º ao 12º mês depois da venda, cada cliente faz call com estrategistas diferentes. No máximo {MAX_CALLS_NO_MES}{" "}
         calls no mês (o contrato prevê 1; a 2ª só se o expert pedir), nunca duas com a mesma pessoa no mesmo mês e nunca a
-        mesma pessoa três meses seguidos. Os meses 1 a 3 são do titular, que por isso não faz o mês 4.
+        mesma pessoa três meses seguidos. Os meses 1 a 3 são do titular, que por isso não faz o mês 4. Quem assume marca o
+        dia e o horário combinados com o cliente e, depois da call, registra quando ela aconteceu, o link da gravação e o
+        resumo. Tudo fica no histórico do cliente.
       </p>
       {erro ? <p className="mt-4 text-power-claro">Não consegui ler tudo agora. Recarregue a página.</p> : null}
       <TelaDoRodizio

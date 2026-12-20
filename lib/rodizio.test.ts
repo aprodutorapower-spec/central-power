@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   alertasDoCliente,
   comissaoDoMes,
+  gravacaoValida,
   janelaDoMes,
   mesAtual,
   motivoParaRecusar,
@@ -21,6 +22,9 @@ const call = (mes: number, quem: string, extra: Partial<CallRodizio> = {}): Call
   dia: null,
   indicacoes: false,
   assunto: "",
+  marcada_para: null,
+  realizada_em: null,
+  gravacao: null,
   ...extra,
 });
 const base = { inicio: "2026-12-07", titular: T, hoje: "2026-12-20" };
@@ -74,7 +78,8 @@ test("alertas: mês passado sem call feita, mês atual sem ninguém e próximo m
   const ok = alertasDoCliente({
     inicio: "2026-12-07",
     hoje,
-    calls: [call(4, "marco", { status: "feita", dia: "2027-03-20" }), call(5, "alexandre"), call(6, "haron")],
+    calls: [call(4, "marco", { status: "feita", dia: "2027-03-20" }), call(5, "alexandre", { marcada_para: "2027-04-20T17:00:00Z" }), call(6, "haron", { marcada_para: "2027-05-20T17:00:00Z" })],
+    agora: new Date("2027-04-10T12:00:00Z"),
   });
   assert.deepEqual(ok, []);
   assert.deepEqual(alertasDoCliente({ inicio: "2026-12-07", hoje: "2026-12-20", calls: [] }), []);
@@ -96,4 +101,28 @@ test("comissão: R$ 50 por call feita no mês, + R$ 50 com indicações", () => 
       { estrategista_id: "marco", calls: 1, comIndicacoes: 1, valor: 100 },
     ],
   );
+});
+
+test("link da gravação precisa ser endereço completo", () => {
+  assert.equal(gravacaoValida("https://drive.google.com/file/d/abc/view"), true);
+  assert.equal(gravacaoValida("http://loom.com/share/x"), true);
+  assert.equal(gravacaoValida("drive.google.com/abc"), false);
+  assert.equal(gravacaoValida("gravei no zoom"), false);
+});
+
+test("alertas da call assumida: sem horário e horário que passou sem registro", () => {
+  const hoje = "2027-04-10"; // mês 5
+  const agora = new Date("2027-04-10T15:00:00-03:00");
+  const sem = alertasDoCliente({ inicio: "2026-12-07", hoje, agora, calls: [call(4, "a", { status: "feita", dia: "2027-03-20" }), call(5, "b"), call(6, "c")] });
+  assert.deepEqual(sem.map((a) => a.texto), [
+    "Mês 5: call assumida sem dia e horário marcados.",
+    "Mês 6: call assumida sem dia e horário marcados.",
+  ]);
+  const passou = alertasDoCliente({
+    inicio: "2026-12-07",
+    hoje,
+    agora,
+    calls: [call(4, "a", { status: "feita", dia: "2027-03-20" }), call(5, "b", { marcada_para: "2027-04-09T17:00:00Z" }), call(6, "c", { marcada_para: "2027-05-10T17:00:00Z" })],
+  });
+  assert.deepEqual(passou.map((a) => a.texto), ["Mês 5: a call de Sex 09/04, 14:00 já passou e não foi registrada como feita."]);
 });

@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { obterSessao } from "@/lib/sessao";
-import { erroDoRodizio } from "@/lib/rodizio";
+import { erroDoRodizio, gravacaoValida } from "@/lib/rodizio";
+import { instanteDeBrasilia } from "@/lib/vendas";
 
 export type Resultado = { erro?: string; ok?: string };
 
@@ -40,12 +41,35 @@ export async function tirarCall(id: string): Promise<Resultado> {
   return { ok: "Call tirada do rodízio." };
 }
 
+// Data e hora digitadas no formulário (horário de Brasília).
+function instante(f: FormData) {
+  const data = String(f.get("data") ?? "");
+  const hora = String(f.get("hora") ?? "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(data) && /^\d{2}:\d{2}$/.test(hora) ? instanteDeBrasilia(data, hora) : null;
+}
+
+export async function marcarCall(_a: Resultado, f: FormData): Promise<Resultado> {
+  const sessao = await sessaoDoRodizio();
+  if (!sessao) return { erro: "Sem permissão." };
+  const quando = instante(f);
+  if (!quando) return { erro: "Escolha o dia e o horário." };
+  const { error } = await sessao.supabase.rpc("marcar_call_rodizio", { p_call: String(f.get("call") ?? ""), p_quando: quando });
+  if (error) return { erro: erroDoRodizio(error) };
+  atualizar();
+  return { ok: "Dia e horário salvos." };
+}
+
 export async function concluirCall(_a: Resultado, f: FormData): Promise<Resultado> {
   const sessao = await sessaoDoRodizio();
   if (!sessao) return { erro: "Sem permissão." };
+  const quando = instante(f);
+  if (!quando) return { erro: "Informe o dia e o horário em que a call aconteceu." };
+  const gravacao = String(f.get("gravacao") ?? "").trim();
+  if (!gravacaoValida(gravacao)) return { erro: "Cole o link completo da gravação (começando com https://)." };
   const { error } = await sessao.supabase.rpc("concluir_call_rodizio", {
     p_call: String(f.get("call") ?? ""),
-    p_dia: String(f.get("dia") ?? "") || null,
+    p_realizada: quando,
+    p_gravacao: gravacao,
     p_indicacoes: f.get("indicacoes") === "on",
     p_assunto: String(f.get("assunto") ?? ""),
   });
