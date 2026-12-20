@@ -10,7 +10,7 @@
 // indicações (profissional liberal, com call agendada com eles).
 // Documentação (Ricardo, 20/12/2026): depois de assumir, o estrategista marca o
 // dia e o horário combinados com o cliente; depois da call, registra quando ela
-// aconteceu, o link da gravação (aberto para todos) e o resumo. Cada passo vai
+// aconteceu e o link da gravação (aberto para todos). Sem resumo (Ricardo). Cada passo vai
 // para o histórico do cliente.
 // As mesmas regras estão nas migrations 20261226000001 e 20261227000001 (mudar nos dois).
 

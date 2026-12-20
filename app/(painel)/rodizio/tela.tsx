@@ -558,18 +558,6 @@ function ConcluirCall({
         />
         <span className="mt-1 block text-xs text-apagado">Deixe o link aberto para todos da Power conseguirem assistir.</span>
       </label>
-      <label className="text-sm sm:col-span-2">
-        <span className="text-apagado">O que foi conversado</span>
-        <textarea
-          name="assunto"
-          required
-          maxLength={500}
-          rows={3}
-          defaultValue={call.assunto}
-          placeholder="Resumo da call: assuntos, decisões e próximos passos"
-          className={`${CAMPO} mt-1`}
-        />
-      </label>
       <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="indicacoes" defaultChecked={call.indicacoes} className="mt-1" />
         <span>

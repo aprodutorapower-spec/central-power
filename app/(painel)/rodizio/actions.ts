@@ -71,7 +71,7 @@ export async function concluirCall(_a: Resultado, f: FormData): Promise<Resultad
     p_realizada: quando,
     p_gravacao: gravacao,
     p_indicacoes: f.get("indicacoes") === "on",
-    p_assunto: String(f.get("assunto") ?? ""),
+    p_assunto: "",
   });
   if (error) return { erro: erroDoRodizio(error) };
   atualizar();

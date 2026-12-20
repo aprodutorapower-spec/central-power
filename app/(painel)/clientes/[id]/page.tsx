@@ -455,7 +455,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
             </div>
             <p className="mt-1 text-sm text-apagado">
               Depois da implementação, do 4º ao 12º mês, o cliente faz call com estrategistas variados. Quem assume marca o
-              dia e o horário e, depois, a gravação e o resumo, na tela Rodízio de calls.
+              dia e o horário e, depois, a gravação, na tela Rodízio de calls.
             </p>
             <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
               {MESES_DO_RODIZIO.map((m) => {

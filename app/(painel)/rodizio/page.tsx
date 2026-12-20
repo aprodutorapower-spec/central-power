@@ -34,8 +34,8 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
         Do 4º ao 12º mês depois da venda, cada cliente faz call com estrategistas diferentes. No máximo {MAX_CALLS_NO_MES}{" "}
         calls no mês (o contrato prevê 1; a 2ª só se o expert pedir), nunca duas com a mesma pessoa no mesmo mês e nunca a
         mesma pessoa três meses seguidos. Os meses 1 a 3 são do titular, que por isso não faz o mês 4. Quem assume marca o
-        dia e o horário combinados com o cliente e, depois da call, registra quando ela aconteceu, o link da gravação e o
-        resumo. Tudo fica no histórico do cliente.
+        dia e o horário combinados com o cliente e, depois da call, registra quando ela aconteceu e o link da gravação.
+        Tudo fica no histórico do cliente.
       </p>
       {erro ? <p className="mt-4 text-power-claro">Não consegui ler tudo agora. Recarregue a página.</p> : null}
       <TelaDoRodizio
