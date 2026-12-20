@@ -10,7 +10,6 @@ import {
   registrarContato,
   salvarObjetivo,
   salvarGuia,
-  apagarCall,
   apagarExtra,
   registrarExtra,
   invalidarIndicacao,
@@ -19,7 +18,6 @@ import {
   marcarAvisosLidos,
   mudarEntrega,
   mudarStatusParceria,
-  registrarCall,
   reordenarModelo,
   salvarModelo,
   salvarObservacao,
@@ -162,76 +160,6 @@ export function Anotacoes({ parceria, texto, podeMexer }: { parceria: string; te
       </BotaoEnviar>
       <Retorno r={r} />
     </form>
-  );
-}
-
-export function NovaCall({
-  parceria,
-  hoje,
-  eu,
-  estrategistas,
-}: {
-  parceria: string;
-  hoje: string;
-  eu: string;
-  estrategistas: { id: string; nome: string }[];
-}) {
-  const [r, acao] = useActionState(registrarCall, VAZIO);
-  return (
-    <form action={acao} className="grid gap-2 sm:grid-cols-[auto_1fr]">
-      <input type="hidden" name="parceria" value={parceria} />
-      <label className="text-sm">
-        <span className="text-apagado">Dia</span>
-        <input type="date" name="dia" defaultValue={hoje} required className={`${CAMPO} mt-1`} />
-      </label>
-      <label className="text-sm">
-        <span className="text-apagado">Quem atendeu</span>
-        <select name="estrategista" defaultValue={estrategistas.some((e) => e.id === eu) ? eu : ""} className={`${CAMPO} mt-1`}>
-          {estrategistas.some((e) => e.id === eu) ? null : <option value="">Eu</option>}
-          {estrategistas.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.nome}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm sm:col-span-2">
-        <span className="text-apagado">Assunto</span>
-        <input
-          name="assunto"
-          required
-          maxLength={500}
-          placeholder="Ex.: revisão dos conteúdos do mês"
-          className={`${CAMPO} mt-1`}
-        />
-      </label>
-      <div className="sm:col-span-2">
-        <BotaoEnviar className="rounded-lg bg-power px-4 py-2 text-sm font-semibold hover:brightness-125">
-          Registrar call
-        </BotaoEnviar>
-        <Retorno r={r} />
-      </div>
-    </form>
-  );
-}
-
-export function ApagarCall({ parceria, id }: { parceria: string; id: string }) {
-  const [indo, ir] = useTransition();
-  const [r, setR] = useState<Resultado>(VAZIO);
-  return (
-    <>
-      <button
-        type="button"
-        disabled={indo}
-        onClick={() => {
-          if (confirm("Apagar essa call?")) ir(async () => setR(await apagarCall(parceria, id)));
-        }}
-        className="text-xs text-apagado hover:text-power-claro"
-      >
-        Apagar
-      </button>
-      {r.erro ? <Retorno r={r} /> : null}
-    </>
   );
 }
 

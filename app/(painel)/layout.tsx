@@ -108,6 +108,7 @@ function menuDoPapel(papel: Papel | undefined) {
         { href: "/clientes", rotulo: "Clientes de parceria", curto: "Clientes", icone: "clientes" as const, grupo: GESTAO },
         { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const, grupo: GESTAO },
         { href: "/acompanhamento", rotulo: "Entrega", icone: "modelos" as const, grupo: GESTAO },
+        { href: "/rodizio", rotulo: "Rodízio de calls", curto: "Rodízio", icone: "calls" as const, grupo: GESTAO },
         { href: "/relatorios", rotulo: "Relatórios", icone: "relatorios" as const, grupo: GESTAO },
         { href: "/comissoes", rotulo: "Comissões", icone: "comissoes" as const, grupo: GESTAO },
         { href: "/equipe", rotulo: "Equipe de vendas", curto: "Equipe", icone: "equipe" as const, grupo: GESTAO },
@@ -120,6 +121,7 @@ function menuDoPapel(papel: Papel | undefined) {
       return [
         { href: "/tarefas", rotulo: "Minhas tarefas", curto: "Tarefas", icone: "tarefas" as const },
         { href: "/clientes", rotulo: "Meus clientes de parceria", curto: "Clientes", icone: "clientes" as const },
+        { href: "/rodizio", rotulo: "Rodízio de calls", curto: "Rodízio", icone: "calls" as const },
         { href: "/dossies", rotulo: "Dossiês", icone: "modelos" as const },
         { href: VISAO_LANCAMENTOS, rotulo: "Meus lançamentos", curto: "Lançamentos", icone: "inicio" as const, grupo: LANCAMENTOS },
         { href: "/experts", rotulo: "Meus experts", curto: "Experts", icone: "experts" as const, grupo: LANCAMENTOS },

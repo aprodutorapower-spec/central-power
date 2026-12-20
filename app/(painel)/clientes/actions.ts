@@ -47,30 +47,6 @@ export async function salvarObservacao(_a: Resultado, f: FormData): Promise<Resu
   return { ok: "Anotações salvas." };
 }
 
-export async function registrarCall(_a: Resultado, f: FormData): Promise<Resultado> {
-  const sessao = await daEntrega();
-  if (!sessao) return { erro: "Sem permissão." };
-  const parceria = String(f.get("parceria"));
-  const { error } = await sessao.supabase.rpc("registrar_call_parceria", {
-    p_parceria: parceria,
-    p_dia: String(f.get("dia") ?? "") || null,
-    p_estrategista: String(f.get("estrategista") ?? "") || null,
-    p_assunto: String(f.get("assunto") ?? ""),
-  });
-  if (error) return { erro: mensagemDeErro(error) };
-  atualizar(parceria);
-  return { ok: "Call registrada." };
-}
-
-export async function apagarCall(parceria: string, call: string): Promise<Resultado> {
-  const sessao = await daEntrega();
-  if (!sessao) return { erro: "Sem permissão." };
-  const { error } = await sessao.supabase.rpc("apagar_call_parceria", { p_call: call });
-  if (error) return { erro: mensagemDeErro(error) };
-  atualizar(parceria);
-  return { ok: "Call apagada." };
-}
-
 // Entrega extra (overdelivery): o que foi feito a mais pelo cliente.
 export async function registrarExtra(_a: Resultado, f: FormData): Promise<Resultado> {
   const sessao = await daEntrega();

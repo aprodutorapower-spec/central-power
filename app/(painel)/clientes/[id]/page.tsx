@@ -12,6 +12,7 @@ import {
   textoDoPrazo,
   type StatusEntrega,
 } from "@/lib/entregas";
+import { janelaDoMes, MESES_DO_RODIZIO } from "@/lib/rodizio";
 import { obterSessao } from "@/lib/sessao";
 import {
   formatarQuando,
@@ -26,7 +27,6 @@ import { BotaoCopiar } from "../../interacoes";
 import { CAMPOS_CLIENTE, CAMPOS_INDICACAO, estrategistasAtivos, nomeDoCliente, type ClienteLido, type IndicacaoLida, type PassoLido } from "../dados";
 import {
   Anotacoes,
-  ApagarCall,
   ApagarExtra,
   CheckDoPasso,
   DefinirApoio,
@@ -36,7 +36,6 @@ import {
   MarcarConcluida,
   NovaIndicacao,
   LinhaEntrega,
-  NovaCall,
   NovoExtra,
   StatusDaParceria,
   TrocarEstrategista,
@@ -91,11 +90,11 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   await supabase.rpc("marcar_notificacoes_lidas", { p_parceria: id });
 
   const lead_id = cliente.lead_id ?? "00000000-0000-0000-0000-000000000000";
-  const [{ data: leadBruto }, { data: pessoas }, { data: calls }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos, { data: passosBrutos }, { data: contatos }, { data: extrasBrutos }, { data: guiasBrutas }] =
+  const [{ data: leadBruto }, { data: pessoas }, { data: rodizioBruto }, { data: eventosLead }, { data: eventosParceria }, estrategistas, { data: indicacoesBrutas }, cabecalhos, { data: passosBrutos }, { data: contatos }, { data: extrasBrutos }, { data: guiasBrutas }, { data: pessoasRodizio }] =
     await Promise.all([
       supabase.from("leads").select(CAMPOS_LEAD_FICHA).eq("id", lead_id).maybeSingle(),
       supabase.rpc("pessoas_da_parceria", { p_parceria: id }),
-      supabase.from("parceria_calls").select("id, dia, estrategista_id, assunto").eq("parceria_id", id).order("dia", { ascending: false }),
+      supabase.from("rodizio_calls").select("id, mes, estrategista_id, status, dia").eq("parceria_id", id).order("mes"),
       supabase.from("lead_eventos").select("id, quem, tipo, de_status, para_status, detalhe, criado_em").eq("lead_id", lead_id),
       supabase.from("parceria_eventos").select("id, quem, tipo, detalhe, criado_em").eq("parceria_id", id),
       admin ? estrategistasAtivos(supabase) : Promise.resolve(null),
@@ -105,6 +104,7 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
       supabase.from("parceria_contatos").select("id, dia, como, nota, criado_por").eq("parceria_id", id).order("dia", { ascending: false }),
       supabase.from("parceria_extras").select("id, dia, descricao, feito_por").eq("parceria_id", id).order("dia", { ascending: false }).order("criado_em", { ascending: false }),
       supabase.from("playbook_guias").select("dia, url"),
+      supabase.rpc("rodizio_pessoas"),
     ]);
   const extras = (extrasBrutos ?? []) as { id: string; dia: string; descricao: string; feito_por: string | null }[];
 
@@ -121,6 +121,8 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
   const lead = leadBruto as LeadFicha | null;
   const gente = (pessoas ?? []) as { id: string; nome: string; papel: string; ativo: boolean }[];
   const nomes: Record<string, string> = Object.fromEntries(gente.map((p) => [p.id, p.nome]));
+  const rodizio = (rodizioBruto ?? []) as { id: string; mes: number; estrategista_id: string | null; status: string; dia: string | null }[];
+  for (const p of (pessoasRodizio ?? []) as { id: string; nome: string }[]) nomes[p.id] ??= p.nome;
   const ativos = estrategistas ?? gente.filter((p) => p.papel === "estrategista" && p.ativo).map(({ id, nome }) => ({ id, nome }));
 
   const entregas = [...(cliente.parceria_entregas ?? [])].sort((a, b) => a.ordem - b.ordem);
@@ -268,31 +270,39 @@ export default async function FichaDoCliente({ params, searchParams }: PageProps
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">Calls mensais</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Rodízio de calls</h2>
+              <Link href="/rodizio" className="text-sm text-apagado hover:text-power-claro">
+                Abrir o rodízio
+              </Link>
+            </div>
             <p className="mt-1 text-sm text-apagado">
-              O expert pode pedir uma call por mês para ver conteúdos, produto e o que precisar, com diferentes
-              estrategistas. Registre aqui cada call feita.
+              Do 4º ao 12º mês, o cliente faz call com estrategistas variados. Quem assume e marca a call feita é pela tela
+              Rodízio de calls.
             </p>
-            {(calls ?? []).length ? (
-              <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
-                {(calls ?? []).map((c) => (
-                  <li key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5">
+            <ul className="mt-3 divide-y divide-borda rounded-xl border border-borda bg-cartao text-sm">
+              {MESES_DO_RODIZIO.map((m) => {
+                const janela = janelaDoMes(cliente.inicio, m);
+                const doMes = rodizio.filter((c) => c.mes === m);
+                return (
+                  <li key={m} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2">
                     <span>
-                      <span className="tabular-nums text-apagado">{formatarData(c.dia)}</span> · {c.assunto}
-                      <span className="text-apagado"> · {c.estrategista_id ? (nomes[c.estrategista_id] ?? "—") : "—"}</span>
+                      Mês {m}{" "}
+                      <span className="text-apagado">
+                        · {formatarData(janela.de)} a {formatarData(janela.ate)}
+                      </span>
                     </span>
-                    {podeMexer ? <ApagarCall parceria={id} id={c.id} /> : null}
+                    <span className={doMes.length ? "" : "text-apagado"}>
+                      {doMes.length
+                        ? doMes
+                            .map((c) => `${c.estrategista_id ? (nomes[c.estrategista_id] ?? "—") : "—"}${c.status === "feita" ? " ✓" : ""}`)
+                            .join(", ")
+                        : "ninguém ainda"}
+                    </span>
                   </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-apagado">Nenhuma call registrada.</p>
-            )}
-            {podeMexer ? (
-              <div className="mt-4 rounded-xl border border-borda bg-cartao p-4">
-                <NovaCall parceria={id} hoje={hoje} eu={perfil.id} estrategistas={ativos} />
-              </div>
-            ) : null}
+                );
+              })}
+            </ul>
           </section>
 
           <section>
