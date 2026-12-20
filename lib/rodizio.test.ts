@@ -7,6 +7,8 @@ import {
   janelaDoMes,
   mesAtual,
   motivoParaRecusar,
+  oportunidades,
+  pendenciasDaPessoa,
   somarMeses,
   type CallRodizio,
 } from "./rodizio.ts";
@@ -125,4 +127,34 @@ test("alertas da call assumida: sem horário e horário que passou sem registro"
     calls: [call(4, "a", { status: "feita", dia: "2027-03-20" }), call(5, "b", { marcada_para: "2027-04-09T17:00:00Z" }), call(6, "c", { marcada_para: "2027-05-10T17:00:00Z" })],
   });
   assert.deepEqual(passou.map((a) => a.texto), ["Mês 5: a call de Sex 09/04, 14:00 já passou e não foi registrada como feita."]);
+});
+
+test("oportunidades: mês vazio que começou ou começa em 7 dias, se a pessoa pode", () => {
+  const cli = { id: "p", nome: "Cliente", titular_id: T, inicio: "2026-12-07" };
+  // mês 4 começa em 07/03/2027
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: [], pessoa: "marco", hoje: "2027-02-27" }), []);
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: [], pessoa: "marco", hoje: "2027-02-28" }).map((o) => o.mes), [4]);
+  // titular não pode o mês 4
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: [], pessoa: T, hoje: "2027-03-10" }), []);
+  // mês já com alguém não é oportunidade (a 2ª call só se o expert pedir)
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: [call(4, "alexandre")], pessoa: "marco", hoje: "2027-03-10" }), []);
+  // depois de 2 meses seguidos, a mesma pessoa não vê o 3º
+  const dois = [call(4, "marco"), call(5, "marco")];
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: dois, pessoa: "marco", hoje: "2027-05-05" }), []);
+  assert.deepEqual(oportunidades({ clientes: [cli], calls: dois, pessoa: "alexandre", hoje: "2027-05-05" }).map((o) => o.mes), [6]);
+});
+
+test("pendências: falta horário ou falta registrar a call que passou", () => {
+  const cli = { id: "p", nome: "Cliente", titular_id: T, inicio: "2026-12-07" };
+  const agora = new Date("2027-03-20T12:00:00Z");
+  const calls = [
+    call(4, "marco", { marcada_para: "2027-03-15T17:00:00Z" }),
+    call(5, "marco"),
+    call(6, "marco", { marcada_para: "2027-05-20T17:00:00Z" }),
+    call(7, "alexandre"),
+  ];
+  assert.deepEqual(
+    pendenciasDaPessoa({ clientes: [cli], calls, pessoa: "marco", hoje: "2027-03-20", agora }).map((p) => [p.call.mes, p.falta]),
+    [[4, "registro"], [5, "horario"]],
+  );
 });

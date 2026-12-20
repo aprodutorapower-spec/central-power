@@ -14,6 +14,7 @@ import {
   MESES_DO_RODIZIO,
   motivoParaRecusar,
   NOME_DA_RECUSA,
+  oportunidades,
   VALOR_POR_CALL,
   VALOR_POR_INDICACOES,
   type CallRodizio,
@@ -71,8 +72,12 @@ export function TelaDoRodizio({
     .filter((x): x is { call: CallRodizio; cliente: Cliente } => !!x.cliente)
     .sort((a, b) => janelaDoMes(a.cliente.inicio, a.call.mes).de.localeCompare(janelaDoMes(b.cliente.inicio, b.call.mes).de));
 
+  const abertas = euFaco ? oportunidades({ clientes, calls, pessoa: eu, hoje }) : [];
+
   return (
     <div className="mt-6 space-y-10">
+      {euFaco ? <Oportunidades lista={abertas} nome={nome} /> : null}
+
       {euFaco || minhas.length ? (
         <section>
           <h2 className="text-lg font-semibold">Minhas calls do rodízio</h2>
@@ -127,6 +132,47 @@ export function TelaDoRodizio({
       ) : null}
       {admin ? <QuemFaz pessoas={pessoas} /> : null}
     </div>
+  );
+}
+
+function Oportunidades({ lista, nome }: { lista: ReturnType<typeof oportunidades>; nome: (id: string | null) => string }) {
+  const [indo, ir] = useTransition();
+  const [r, setR] = useState<Resultado>(VAZIO);
+  return (
+    <section id="em-aberto">
+      <h2 className="text-lg font-semibold">Calls que você pode assumir</h2>
+      <p className="mt-1 text-sm text-apagado">
+        Meses de clientes que já começaram (ou começam nos próximos 7 dias) sem ninguém, e que as regras deixam você fazer.
+        Assumiu, a call sai daqui para todo mundo.
+      </p>
+      {lista.length ? (
+        <ul className="mt-3 divide-y divide-borda rounded-xl border border-power/60 bg-cartao text-sm">
+          {lista.map((o) => (
+            <li key={`${o.cliente.id}:${o.mes}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <span>
+                <span className="font-medium">{o.cliente.nome}</span>
+                <span className="text-apagado">
+                  {" "}
+                  · mês {o.mes}, de {formatarData(o.de)} a {formatarData(o.ate)} · titular{" "}
+                  {o.cliente.titular_id ? nome(o.cliente.titular_id) : "sem titular"}
+                </span>
+              </span>
+              <button
+                type="button"
+                disabled={indo}
+                onClick={() => ir(async () => setR(await assumirCall(o.cliente.id, o.mes, null)))}
+                className="rounded-lg bg-power px-4 py-1.5 font-semibold hover:brightness-125 disabled:opacity-50"
+              >
+                Assumir
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-apagado">Nenhuma call em aberto para você agora.</p>
+      )}
+      <Retorno r={r} />
+    </section>
   );
 }
 

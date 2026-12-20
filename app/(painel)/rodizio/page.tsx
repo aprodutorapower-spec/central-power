@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { hoje, somarDias } from "@/lib/datas";
-import { MAX_CALLS_NO_MES, type CallRodizio } from "@/lib/rodizio";
+import { MAX_CALLS_NO_MES } from "@/lib/rodizio";
 import { obterSessao } from "@/lib/sessao";
+import { avisosNaoLidos } from "../clientes/dados";
+import { FaixaDeAvisos } from "../clientes/avisos";
+import { dadosDoRodizio } from "./dados";
 import { TelaDoRodizio } from "./tela";
 
 // Rodízio de calls (Ricardo, 20/12/2026): do 4º ao 12º mês depois da venda,
@@ -17,15 +20,10 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
   const mesAtual = dia.slice(0, 7);
   const mes = typeof params.mes === "string" && /^\d{4}-\d{2}$/.test(params.mes) ? params.mes : mesAtual;
 
-  const [clientes, pessoas, calls] = await Promise.all([
-    supabase.rpc("rodizio_clientes"),
-    supabase.rpc("rodizio_pessoas"),
-    supabase
-      .from("rodizio_calls")
-      .select("id, parceria_id, mes, estrategista_id, status, dia, indicacoes, assunto, marcada_para, realizada_em, gravacao")
-      .order("mes"),
+  const [{ clientes, pessoas, calls, erro }, avisos] = await Promise.all([
+    dadosDoRodizio(supabase),
+    avisosNaoLidos(supabase, perfil.id),
   ]);
-  const erro = clientes.error || pessoas.error || calls.error;
 
   return (
     <div>
@@ -37,14 +35,17 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
         dia e o horário combinados com o cliente e, depois da call, registra quando ela aconteceu e o link da gravação.
         Tudo fica no histórico do cliente.
       </p>
+      <div className="mt-4">
+        <FaixaDeAvisos avisos={avisos} />
+      </div>
       {erro ? <p className="mt-4 text-power-claro">Não consegui ler tudo agora. Recarregue a página.</p> : null}
       <TelaDoRodizio
         hoje={dia}
         eu={perfil.id}
         admin={perfil.papel === "admin"}
-        clientes={(clientes.data ?? []) as { id: string; nome: string; titular_id: string | null; inicio: string }[]}
-        pessoas={(pessoas.data ?? []) as { id: string; nome: string; papel: string; faz: boolean }[]}
-        calls={(calls.data ?? []) as CallRodizio[]}
+        clientes={clientes}
+        pessoas={pessoas}
+        calls={calls}
         mes={mes}
         mesAnterior={somarDias(`${mes}-01`, -1).slice(0, 7)}
         mesSeguinte={somarDias(`${mes}-01`, 32).slice(0, 7)}

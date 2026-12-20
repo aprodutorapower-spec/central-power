@@ -201,3 +201,53 @@ export function erroDoRodizio(erro: { message?: string } | null | undefined) {
   const codigo = Object.keys(ERROS).find((c) => erro?.message?.includes(c));
   return codigo ? ERROS[codigo] : "Não foi possível salvar. Tente de novo.";
 }
+
+// Oportunidades (Ricardo, 20/12/2026): calls que a pessoa pode assumir agora,
+// para os estrategistas acharem rápido o que fazer. Entra o mês sem ninguém que
+// já começou ou começa em até DIAS_ANTES_DA_OPORTUNIDADE dias, e que a pessoa
+// pode assumir pelas regras. A 2ª call do mês não é oportunidade: só se o
+// expert pedir. O mesmo critério dispara o aviso da manhã (rodizio_avisos).
+export const DIAS_ANTES_DA_OPORTUNIDADE = 7;
+
+export type ClienteRodizio = { id: string; nome: string; titular_id: string | null; inicio: string };
+export type Oportunidade = { cliente: ClienteRodizio; mes: number; de: string; ate: string };
+
+export function oportunidades(c: { clientes: ClienteRodizio[]; calls: CallRodizio[]; pessoa: string; hoje: string }): Oportunidade[] {
+  const lista: Oportunidade[] = [];
+  for (const cliente of c.clientes) {
+    const calls = c.calls.filter((x) => x.parceria_id === cliente.id);
+    for (const mes of MESES_DO_RODIZIO) {
+      const { de, ate } = janelaDoMes(cliente.inicio, mes);
+      if (ate < c.hoje || somarDias(de, -DIAS_ANTES_DA_OPORTUNIDADE) > c.hoje) continue;
+      if (calls.some((x) => x.mes === mes)) continue;
+      if (motivoParaRecusar({ inicio: cliente.inicio, titular: cliente.titular_id, calls, mes, estrategista: c.pessoa, hoje: c.hoje }))
+        continue;
+      lista.push({ cliente, mes, de, ate });
+    }
+  }
+  return lista.sort((a, b) => a.ate.localeCompare(b.ate));
+}
+
+// O que falta nas calls que a pessoa assumiu: marcar dia e horário ou
+// registrar a call feita (com a gravação).
+export type Pendencia = { call: CallRodizio; cliente: ClienteRodizio; falta: "horario" | "registro"; ate: string };
+export function pendenciasDaPessoa(c: {
+  clientes: ClienteRodizio[];
+  calls: CallRodizio[];
+  pessoa: string;
+  hoje: string;
+  agora?: Date;
+}): Pendencia[] {
+  const instante = c.agora ?? new Date();
+  const lista: Pendencia[] = [];
+  for (const call of c.calls) {
+    if (call.estrategista_id !== c.pessoa || call.status !== "assumida") continue;
+    const cliente = c.clientes.find((x) => x.id === call.parceria_id);
+    if (!cliente) continue;
+    const { ate } = janelaDoMes(cliente.inicio, call.mes);
+    if (ate < c.hoje) continue;
+    if (!call.marcada_para) lista.push({ call, cliente, falta: "horario", ate });
+    else if (new Date(call.marcada_para) < instante) lista.push({ call, cliente, falta: "registro", ate });
+  }
+  return lista.sort((a, b) => a.ate.localeCompare(b.ate));
+}
