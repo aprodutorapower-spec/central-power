@@ -36,7 +36,7 @@ export default async function RodizioPage({ searchParams }: PageProps<"/rodizio"
         Tudo fica no histórico do cliente.
       </p>
       <div className="mt-4">
-        <FaixaDeAvisos avisos={avisos} />
+        <FaixaDeAvisos avisos={avisos} link="/rodizio" />
       </div>
       {erro ? <p className="mt-4 text-power-claro">Não consegui ler tudo agora. Recarregue a página.</p> : null}
       <TelaDoRodizio

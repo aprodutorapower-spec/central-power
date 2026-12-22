@@ -5,7 +5,9 @@ import { formatarQuando } from "@/lib/vendas";
 import type { Aviso } from "./dados";
 import { MarcarTodosLidos } from "./pecas";
 
-export function FaixaDeAvisos({ avisos }: { avisos: Aviso[] }) {
+// `link`: mostra e limpa só os avisos daquela tela (o Rodízio usa "/rodizio").
+export function FaixaDeAvisos({ avisos: todos, link }: { avisos: Aviso[]; link?: string }) {
+  const avisos = link ? todos.filter((a) => a.link === link) : todos;
   if (!avisos.length) return null;
   return (
     <section className="mb-6 rounded-xl border border-power bg-power/10 p-4" aria-label="Avisos">
@@ -13,7 +15,7 @@ export function FaixaDeAvisos({ avisos }: { avisos: Aviso[] }) {
         <h2 className="font-semibold">
           {avisos.length === 1 ? "1 aviso novo" : `${avisos.length} avisos novos`}
         </h2>
-        <MarcarTodosLidos />
+        <MarcarTodosLidos link={link} />
       </div>
       <ul className="mt-2 space-y-1.5 text-sm">
         {avisos.map((a) => (

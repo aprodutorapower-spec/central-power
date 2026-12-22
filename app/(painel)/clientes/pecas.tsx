@@ -217,13 +217,13 @@ export function StatusDaParceria({ parceria, status }: { parceria: string; statu
   );
 }
 
-export function MarcarTodosLidos() {
+export function MarcarTodosLidos({ link }: { link?: string }) {
   const [indo, ir] = useTransition();
   return (
     <button
       type="button"
       disabled={indo}
-      onClick={() => ir(() => marcarAvisosLidos())}
+      onClick={() => ir(() => marcarAvisosLidos(link))}
       className="text-sm text-apagado hover:text-texto disabled:opacity-50"
     >
       Marcar como lidos

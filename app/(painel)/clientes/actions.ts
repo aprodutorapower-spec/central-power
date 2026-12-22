@@ -96,10 +96,11 @@ export async function mudarStatusParceria(parceria: string, status: "ativa" | "e
   return { ok: status === "encerrada" ? "Parceria encerrada." : "Parceria reaberta." };
 }
 
-export async function marcarAvisosLidos(): Promise<void> {
+export async function marcarAvisosLidos(link?: string): Promise<void> {
   const sessao = await obterSessao();
   if (!sessao.perfil) return;
-  await sessao.supabase.rpc("marcar_notificacoes_lidas", { p_parceria: null });
+  if (link) await sessao.supabase.rpc("marcar_notificacoes_lidas_do_link", { p_link: link });
+  else await sessao.supabase.rpc("marcar_notificacoes_lidas", { p_parceria: null });
   revalidatePath("/", "layout");
 }
 
